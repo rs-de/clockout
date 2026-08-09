@@ -81,3 +81,53 @@ this one. A rewrite-in-place approach might look correct for the common
 case and only reveal its unsafe edges under a rarer combination the author
 didn't enumerate; the append-only version doesn't have those edges to find,
 because it never needs to reconstruct what to delete.
+
+## 4. Every mutating action is a submit button; its own status lives inside it
+
+Every form that mutates data (setup, unlock, settings, block edits,
+booking, the Start/Stop toggle) has exactly one always-visible
+`<button type="submit" name="_action" value="...">` — never a plain
+`type="button"` with an onClick handler standing in for a real submit.
+JavaScript then layers status *onto* that same button instead of adding a
+separate status line elsewhere on the page: a small icon (spinner while
+saving/syncing, a checkmark that fades after ~1.8s once synced, a warning
+that persists on failure) prepends the label, and a visually-hidden span
+appends the same status in words so a screen reader hears e.g.
+"Save — Synced" (`ActionButtonBody` in `app.tsx`). The label itself never
+changes — only the icon and the hidden suffix do — so the button's hit
+target and meaning stay stable. This replaced a standalone `.sync-status`
+paragraph that used to sit below the toggle button (confirmed 2026-08-09):
+consolidating status into the button that caused it saves the screen space
+a separate status line cost, and it scales to any number of independent
+actions (toggle, block-save, booking) each carrying its own status without
+needing a single shared status slot to arbitrate between them.
+
+A block edit's start/end time fields also get a debounced autosave: typing
+resets a ~1.2s timer, and once it fires, the same commit path the manual
+Save button uses runs automatically. The manual button stays live the
+whole time — autosave is a JS enhancement layered on top of the working
+submit, never a replacement for it (progressive-enhancement paradigm). A
+small dot renders in the Save button while the timer is armed but hasn't
+fired yet, so "there are unsaved edits, but nothing's happened yet" is
+visible without a separate line either.
+
+**The bug this surfaced**: the first version called `handle.update()`
+*before* `await saveTrackingData(data)` in each handler, specifically so
+the button's busy icon would appear the instant a click happened, without
+waiting on the IndexedDB write. That broke an invariant the app already
+depended on elsewhere (tests, and a real reload immediately after an
+action): the UI must never show a new state before it's durably persisted.
+With the update moved early, a `page.reload()` right after clicking Start
+could race the write and land back on the "nothing worked yet" screen —
+three e2e tests failed exactly this way. The fix was to put `handle.update()`
+back *after* the awaited save, same as before, and accept that the local
+write (single-digit milliseconds) simply doesn't get its own visible busy
+frame — the meaningful, visible busy state is the network sync phase,
+which already gets one for free the moment `syncEngine.sync()` flips its
+own status and calls back into `handle.update()`. **The general shape**:
+a UI update that depends on a mutation must never be scheduled ahead of
+that mutation's own durable completion, even for the sole purpose of
+showing a loading indicator sooner — if the indicator needs to appear
+before the write settles, it has to be a state independent of the
+mutated data itself, not a side effect of rendering the (not-yet-saved)
+new data early.

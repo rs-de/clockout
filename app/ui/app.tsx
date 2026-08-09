@@ -20,7 +20,7 @@ import {
 	saveSyncKey,
 	saveTrackingData,
 } from "../utils/local-store.ts"
-import { createSyncEngine, type SyncStatus } from "../utils/sync-engine.ts"
+import { createSyncEngine } from "../utils/sync-engine.ts"
 import {
 	applyBlockEdits,
 	type Block,
@@ -132,9 +132,25 @@ function buildExampleView(example: Example): View {
 	return { kind: "example", data, example, offsetMs }
 }
 
-function syncStatusLabel(status: SyncStatus, t: Translator): string | null {
+// Every mutating action's own submit button carries its status (busy while
+// saving/syncing, a brief "synced" confirmation, or a sticky error) instead
+// of a separate status line elsewhere on the page — see `ActionButtonBody`.
+// `"toggle"` (not "start"/"stop") is the one stable key for the Start/Stop
+// button: since the button's own label already flips to whichever action
+// clicking it would perform *next*, keying status by the action that was
+// just invoked would mismatch the label the instant the toggle flips.
+// Setup/unlock/settings submits aren't in this set — each of those
+// immediately navigates away (to /d/:id or back to the home view) before
+// any sync status could ever be seen on the button, so they keep their
+// full-page loading spinner instead.
+type ActionName = "toggle" | "saveBlocks" | "book"
+type ActionStatus = "idle" | "pending" | "busy" | "synced" | "error"
+
+function actionStatusText(status: ActionStatus, t: Translator): string | null {
 	switch (status) {
-		case "syncing":
+		case "pending":
+			return t("Unsaved changes")
+		case "busy":
 			return t("Syncing...")
 		case "synced":
 			return t("Synced")
@@ -143,6 +159,45 @@ function syncStatusLabel(status: SyncStatus, t: Translator): string | null {
 		case "idle":
 			return null
 	}
+}
+
+/**
+ * Renders a submit button's content: the label never changes (so the
+ * button's hit target/meaning stays stable), an icon is prepended for
+ * non-idle status, and a visually-hidden span appends the status in words —
+ * so a screen reader announces e.g. "Save — Synced" while sighted users see
+ * just a small icon next to the label, not a second line of text.
+ */
+function ActionButtonBody({
+	status,
+	label,
+	t,
+}: {
+	status: ActionStatus
+	label: string
+	t: Translator
+}): RemixNode {
+	const statusText = actionStatusText(status, t)
+	return (
+		<>
+			{status === "pending" && (
+				<span class="btn-status-dot" aria-hidden="true" />
+			)}
+			{status === "busy" && <span class="spinner" aria-hidden="true" />}
+			{status === "synced" && (
+				<span class="btn-status-check" aria-hidden="true">
+					✓
+				</span>
+			)}
+			{status === "error" && (
+				<span class="btn-status-warn" aria-hidden="true">
+					!
+				</span>
+			)}
+			{label}
+			{statusText && <span class="sr-only"> — {statusText}</span>}
+		</>
+	)
 }
 
 /**
@@ -282,7 +337,53 @@ export const App = clientEntry(
 		// later reload can rehydrate it below without asking for the password
 		// again — only a fresh browser/cleared storage needs to unlock.
 		let sessionKey: TrackingSyncKey | null = null
-		const syncEngine = createSyncEngine(() => handle.update())
+
+		// Which action's submit button currently owns the sync-status display
+		// (see `actionStatus` below) — always the most recently invoked one, so
+		// an in-flight/settled status never lingers on a button whose action it
+		// doesn't belong to. Set only *after* the local save (IndexedDB write)
+		// resolves, right beside the `handle.update()` at each call site below
+		// — never before — so a button's status can't render ahead of what's
+		// actually durably persisted (a reload right after clicking must never
+		// race the write). `revertTimer` fades a "synced" confirmation back to
+		// the plain label after a couple seconds instead of leaving it stuck.
+		let lastAction: ActionName | null = null
+		let revertTimer: ReturnType<typeof setTimeout> | null = null
+
+		function beginAction(action: ActionName) {
+			if (revertTimer !== null) {
+				clearTimeout(revertTimer)
+				revertTimer = null
+			}
+			lastAction = action
+		}
+
+		function actionStatus(action: ActionName): ActionStatus {
+			if (lastAction !== action) return "idle"
+			switch (syncEngine.getStatus()) {
+				case "syncing":
+					return "busy"
+				case "synced":
+					return "synced"
+				case "error":
+					return "error"
+				case "idle":
+					return "idle"
+			}
+		}
+
+		function onSyncUpdate() {
+			handle.update()
+			if (syncEngine.getStatus() === "synced" && revertTimer === null) {
+				revertTimer = setTimeout(() => {
+					revertTimer = null
+					lastAction = null
+					handle.update()
+				}, 1800)
+			}
+		}
+
+		const syncEngine = createSyncEngine(onSyncUpdate)
 
 		// Set once, for the rest of this session, the moment a pre-rewrite
 		// document (see isCurrentTrackingData) is replaced with a fresh one —
@@ -341,7 +442,10 @@ export const App = clientEntry(
 		// the process.
 		if (typeof window !== "undefined") {
 			const interval = setInterval(() => handle.update(), 1000)
-			handle.signal.addEventListener("abort", () => clearInterval(interval))
+			handle.signal.addEventListener("abort", () => {
+				clearInterval(interval)
+				if (revertTimer !== null) clearTimeout(revertTimer)
+			})
 			syncEngine.init(handle.signal)
 
 			handle.frames.top.addEventListener(
@@ -452,6 +556,7 @@ export const App = clientEntry(
 		async function handleStart(data: TrackingData) {
 			data.blocks = startBlock(data.blocks, Math.floor(Date.now() / 1000))
 			await saveTrackingData(data)
+			beginAction("toggle")
 			handle.update()
 			if (sessionKey) void syncEngine.sync(data, sessionKey)
 		}
@@ -459,6 +564,7 @@ export const App = clientEntry(
 		async function handleStop(data: TrackingData) {
 			data.blocks = stopBlock(data.blocks, Math.floor(Date.now() / 1000))
 			await saveTrackingData(data)
+			beginAction("toggle")
 			handle.update()
 			if (sessionKey) void syncEngine.sync(data, sessionKey)
 		}
@@ -469,6 +575,7 @@ export const App = clientEntry(
 		) {
 			data.blocks = applyBlockEdits(data.blocks, edits)
 			await saveTrackingData(data)
+			beginAction("saveBlocks")
 			handle.update()
 			if (sessionKey) void syncEngine.sync(data, sessionKey)
 		}
@@ -478,6 +585,7 @@ export const App = clientEntry(
 			data.blocks = booked.blocks
 			data.bookings = booked.bookings
 			await saveTrackingData(data)
+			beginAction("book")
 			handle.update()
 			if (sessionKey) void syncEngine.sync(data, sessionKey)
 		}
@@ -566,7 +674,12 @@ export const App = clientEntry(
 								{error}
 							</p>
 						)}
-						<button type="submit" class="btn btn-primary">
+						<button
+							type="submit"
+							name="_action"
+							value="unlock"
+							class="btn btn-primary"
+						>
 							{t("Unlock")}
 						</button>
 					</form>
@@ -750,7 +863,12 @@ export const App = clientEntry(
 							</p>
 						</div>
 
-						<button type="submit" class="btn btn-primary">
+						<button
+							type="submit"
+							name="_action"
+							value="setup"
+							class="btn btn-primary"
+						>
 							{t("Save and start tracking")}
 						</button>
 					</form>
@@ -905,7 +1023,12 @@ export const App = clientEntry(
 							</p>
 						</div>
 
-						<button type="submit" class="btn btn-primary">
+						<button
+							type="submit"
+							name="_action"
+							value="saveSettings"
+							class="btn btn-primary"
+						>
 							{t("Save")}
 						</button>
 						<button
@@ -935,22 +1058,13 @@ export const App = clientEntry(
 						}
 						onBookDay={(bookingSec) => void handleBookDay(data, bookingSec)}
 						t={t}
+						actionStatus={actionStatus}
 						banner={
 							legacyDataReset && (
 								<p class="time-banner" role="status">
 									{t(
 										"This update couldn't carry over your history — starting fresh from today.",
 									)}
-								</p>
-							)
-						}
-						footer={
-							syncStatusLabel(syncEngine.getStatus(), t) && (
-								<p class="sync-status" role="status">
-									{syncEngine.getStatus() === "syncing" && (
-										<span class="spinner" aria-hidden="true" />
-									)}
-									{syncStatusLabel(syncEngine.getStatus(), t)}
 								</p>
 							)
 						}
@@ -1002,7 +1116,9 @@ type TrackingScreenProps = {
 	onBookDay: (bookingSec: number) => void
 	t: Translator
 	banner?: RemixNode
-	footer?: RemixNode
+	/** Omitted for example views, which never sync — every button's status
+	 * simply stays "idle". */
+	actionStatus?: (action: ActionName) => ActionStatus
 	/** Set from `Example.skipStartLanding` (examples.ts) — an example whose
 	 * point is a stat, not the landing itself (e.g. `depot-credit`), skips
 	 * the "haven't started yet" greeting so it shows that stat immediately. */
@@ -1016,6 +1132,18 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 	// re-show the landing screen the instant workedSec drops back to 0.
 	let dismissed = false
 
+	// Debounced autosave for the block-edit time inputs: typing resets this
+	// timer, so a save only actually fires once the user pauses. The manual
+	// Save button below stays live the whole time — this is a JS enhancement
+	// layered on top of it, not a replacement (see progressive-enhancement
+	// paradigm doc). `autosavePending` renders as a small dot on the Save
+	// button while the timer is armed but hasn't fired yet.
+	let autosaveTimer: ReturnType<typeof setTimeout> | null = null
+	let autosavePending = false
+	handle.signal.addEventListener("abort", () => {
+		if (autosaveTimer !== null) clearTimeout(autosaveTimer)
+	})
+
 	return () => {
 		const {
 			data,
@@ -1026,12 +1154,42 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 			onBookDay,
 			t,
 			banner,
-			footer,
+			actionStatus = () => "idle",
 			skipStartLanding,
 		} = handle.props
 		const nowSec = Math.floor(now.getTime() / 1000)
 		const summary = summarize(data, now)
 		const dateFormat = data.settings.dateFormat
+
+		// Shared by the block-form's submit handler and the debounced autosave
+		// timer below, so both paths parse/commit edits identically.
+		function submitBlockEdits(form: HTMLFormElement) {
+			if (autosaveTimer !== null) {
+				clearTimeout(autosaveTimer)
+				autosaveTimer = null
+			}
+			autosavePending = false
+			const formData = new FormData(form)
+			const edits = data.blocks.map((_, i) => ({
+				start: parseTimeInput(
+					formTimeValue(formData, `block-${i}-start`),
+					nowSec,
+				),
+				end: parseTimeInput(formTimeValue(formData, `block-${i}-end`), nowSec),
+			}))
+			onBlockFormSubmit(edits)
+		}
+
+		function scheduleAutosave(form: HTMLFormElement | null) {
+			if (!form) return
+			autosavePending = true
+			if (autosaveTimer !== null) clearTimeout(autosaveTimer)
+			autosaveTimer = setTimeout(() => {
+				autosaveTimer = null
+				submitBlockEdits(form)
+			}, 1200)
+			handle.update()
+		}
 
 		// A landing screen replaces the normal tracking view whenever there's
 		// nothing to actually show yet: either the day's already booked out
@@ -1155,15 +1313,24 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 								? "btn btn-primary time-landing__action"
 								: "toggle-button time-landing__action"
 						}
+						aria-live="polite"
 						mix={on("click", () => {
 							if (!summary.isDoneForToday) onStart()
 							dismissed = true
 							handle.update()
 						})}
 					>
-						{summary.isDoneForToday ? t("Back") : t("Start work")}
+						{ActionButtonBody({
+							// Whichever action actually produced this landing state: a
+							// completed Book (isDoneForToday) or a Stop that discarded
+							// a too-short session back to "nothing worked yet" — either
+							// way, this button is the only one on screen right now, so
+							// that action's status has to surface here or nowhere.
+							status: actionStatus(summary.isDoneForToday ? "book" : "toggle"),
+							label: summary.isDoneForToday ? t("Back") : t("Start work"),
+							t,
+						})}
 					</button>
-					{footer}
 				</div>
 			)
 		}
@@ -1210,18 +1377,7 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 					class="block-form"
 					mix={on("submit", (event) => {
 						event.preventDefault()
-						const formData = new FormData(event.currentTarget)
-						const edits = data.blocks.map((_, i) => ({
-							start: parseTimeInput(
-								formTimeValue(formData, `block-${i}-start`),
-								nowSec,
-							),
-							end: parseTimeInput(
-								formTimeValue(formData, `block-${i}-end`),
-								nowSec,
-							),
-						}))
-						onBlockFormSubmit(edits)
+						submitBlockEdits(event.currentTarget)
 					})}
 				>
 					<ul class="block-list">
@@ -1234,6 +1390,9 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 										name={`block-${i}-start`}
 										aria-label={t("Start")}
 										defaultValue={timeInputValue(block.start)}
+										mix={on("input", (event) =>
+											scheduleAutosave(event.currentTarget.form),
+										)}
 									/>
 									<span aria-hidden="true">–</span>
 									<input
@@ -1242,24 +1401,50 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 										name={`block-${i}-end`}
 										aria-label={t("End")}
 										defaultValue={timeInputValue(block.end)}
+										mix={on("input", (event) =>
+											scheduleAutosave(event.currentTarget.form),
+										)}
 									/>
 								</div>
 							</li>
 						))}
 					</ul>
-					<button type="submit" class="btn btn-primary">
-						{t("Save")}
+					<button
+						type="submit"
+						name="_action"
+						value="saveBlocks"
+						class="btn btn-primary"
+						aria-live="polite"
+					>
+						{ActionButtonBody({
+							status: autosavePending ? "pending" : actionStatus("saveBlocks"),
+							label: t("Save"),
+							t,
+						})}
 					</button>
 				</form>
-				<button
-					type="button"
-					className="toggle-button"
-					mix={on("click", summary.isRunning ? onStop : onStart)}
-					data-running={summary.isRunning}
+				<form
+					mix={on("submit", (event) => {
+						event.preventDefault()
+						if (summary.isRunning) onStop()
+						else onStart()
+					})}
 				>
-					{summary.isRunning ? t("Stop") : t("Start")}
-				</button>
-				{footer}
+					<button
+						type="submit"
+						name="_action"
+						value={summary.isRunning ? "stop" : "start"}
+						className="toggle-button"
+						data-running={summary.isRunning}
+						aria-live="polite"
+					>
+						{ActionButtonBody({
+							status: actionStatus("toggle"),
+							label: summary.isRunning ? t("Stop") : t("Start"),
+							t,
+						})}
+					</button>
+				</form>
 				<form
 					class="booking-form"
 					mix={on("submit", (event) => {
@@ -1337,8 +1522,18 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 							</span>
 						</div>
 					</fieldset>
-					<button type="submit" class="btn btn-primary">
-						{t("Book")}
+					<button
+						type="submit"
+						name="_action"
+						value="book"
+						class="btn btn-primary"
+						aria-live="polite"
+					>
+						{ActionButtonBody({
+							status: actionStatus("book"),
+							label: t("Book"),
+							t,
+						})}
 					</button>
 					<p class="field-hint" id="booking-depot-preview">
 						{t("Depot after booking: {duration}", {

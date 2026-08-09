@@ -203,3 +203,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 66. Show a "done for today" headline instead of a bogus late-night quitting time after Book
     `(edit time-tracking.ts/app.tsx/examples.ts: add isDoneForToday; tests)`
+
+67. Move sync status into each submit button; add debounced block-edit autosave
+    `(edit app.tsx/app.css/de.ts: ActionButtonBody, name=_action, autosave)`

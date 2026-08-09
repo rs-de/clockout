@@ -117,7 +117,11 @@ test("setup creates tracking data; Start persists a block across reload", async 
 	// the plaintext tracking data — otherwise this edit would silently stop
 	// pushing to the server until the password is re-entered.
 	await page.getByRole("button", { name: "Stop" }).click()
-	await expect(page.getByRole("status")).toHaveText("Synced")
+	// Sync status renders inside the toggle button itself (an aria-live
+	// visually-hidden suffix on its accessible name), not a separate status
+	// line — locate it by its stable class since the button's own label
+	// flips ("Stop" -> "Start") the instant the toggle fires.
+	await expect(page.locator(".toggle-button")).toHaveAccessibleName(/Synced/)
 })
 
 test("a session shorter than a minute is discarded instead of closing the block", async ({
@@ -208,11 +212,13 @@ test("booking time can't exceed the daily max; native validation blocks submit",
 	)
 
 	// Back within range: submit goes through (proven by the sync status
-	// appearing — a blocked submit never fires handleBookDay/syncEngine.sync).
+	// appearing on the Book button itself — a blocked submit never fires
+	// handleBookDay/syncEngine.sync).
 	await bookingHours.fill("9")
 	await bookingMinutes.fill("55")
-	await page.getByRole("button", { name: "Book" }).click()
-	await expect(page.getByRole("status")).toHaveText("Synced")
+	const bookButton = page.getByRole("button", { name: "Book" })
+	await bookButton.click()
+	await expect(bookButton).toHaveAccessibleName(/Synced/)
 })
 
 test("a short day's booking time is topped up from the depot, capped at what's available", async ({
@@ -283,8 +289,9 @@ test("an example shows its scenario's quitting time and depot, and never syncs",
 	await page.goto("/example/depot-credit")
 	await expect(page.getByText("Depot: 3h 00m")).toBeVisible()
 	await expect(page.getByText(/Quitting time: \d{2}:\d{2}/)).toBeVisible()
-	// Example data is in-memory only — no sync status ever appears.
-	await expect(page.getByRole("status", { name: /Sync|Synced/ })).toHaveCount(0)
+	// Example data is in-memory only — no sync status ever appears on any
+	// button (their accessible names stay exactly their plain labels).
+	await expect(page.getByRole("button", { name: /Sync/ })).toHaveCount(0)
 })
 
 test("a past quitting time switches to past tense and a warning color", async ({
@@ -336,18 +343,17 @@ test("home shows a link to the existing doc, not the tracking screen directly", 
 	await expect(page).toHaveURL(/\/$/)
 	const homeLink = page.getByRole("link", { name: "Go to your time tracking" })
 	await expect(homeLink).toBeVisible()
-	await expect(
-		page.getByRole("button", { name: /^(Start|Stop)$/ }),
-	).toHaveCount(0)
+	// Located by its stable class, not its accessible name — the toggle
+	// button's name carries a transient sync-status suffix right after a
+	// click (e.g. "Stop — Synced"), which a name-based locator would race.
+	await expect(page.locator(".toggle-button")).toHaveCount(0)
 
 	await homeLink.click()
 	await expect(page).toHaveURL(docUrl)
 	// A fresh mount of the tracking screen lands on the greeting landing
 	// again — dismiss it the same way setUpTracking does.
 	await page.getByRole("button", { name: "Start work" }).click()
-	await expect(
-		page.getByRole("button", { name: /^(Start|Stop)$/ }),
-	).toBeVisible()
+	await expect(page.locator(".toggle-button")).toBeVisible()
 })
 
 test("home offers a settings link that edits and persists daily minimum/max", async ({
@@ -411,9 +417,7 @@ test("clearing local storage requires re-entering the password to unlock", async
 	// A fresh mount of the tracking screen lands on the greeting landing
 	// again — dismiss it the same way setUpTracking does.
 	await page.getByRole("button", { name: "Start work" }).click()
-	await expect(
-		page.getByRole("button", { name: /^(Start|Stop)$/ }),
-	).toBeVisible()
+	await expect(page.locator(".toggle-button")).toBeVisible()
 })
 
 test("pre-rewrite local data (weekly target + event log, no blocks/bookings) starts fresh instead of crashing", async ({

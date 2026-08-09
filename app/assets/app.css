@@ -143,20 +143,30 @@ small {
 	border-width: 3px;
 }
 
-.sync-status {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.375rem;
-	margin: 0;
-	color: hsl(var(--slate-11));
-	font-size: 0.875rem;
-}
-
-.sync-status .spinner {
+/* A submit button's own save/sync status renders inside the button itself
+   (icon + visually-hidden detail text, see ActionButtonBody in app.tsx)
+   instead of a separate status line elsewhere on the page. */
+.btn .spinner,
+.toggle-button .spinner {
 	width: 1em;
 	height: 1em;
 	border-width: 2px;
+}
+
+.btn-status-dot {
+	display: inline-block;
+	width: 0.4em;
+	height: 0.4em;
+	border-radius: 50%;
+	background: currentColor;
+	opacity: 0.6;
+}
+
+.btn-status-check,
+.btn-status-warn {
+	font-size: 0.9em;
+	line-height: 1;
+	font-weight: var(--font-weight-7);
 }
 
 /* ── Update / install banners ──────────────────────────────
@@ -762,6 +772,10 @@ select:disabled {
 	padding: var(--space-3) var(--size-px-3);
 	border: none;
 	border-radius: 1rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
 	color: white;
 	background-color: var(--color-start);
 	font-size: 1.375rem;
