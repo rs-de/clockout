@@ -652,15 +652,53 @@ select:disabled {
 }
 
 .block-list > li.data-row {
-	display: flex;
+	/* Grid, not flex: a fixed-width column reserved on *both* sides of the
+	   center column keeps .hm-row's time inputs centered on the row's own
+	   midpoint — not just the leftover space after the clear button — and
+	   keeps every row's inputs aligned with each other whether or not that
+	   particular row even has a clear button (the trailing empty block
+	   never does). An empty grid track still reserves its width even with
+	   no element placed in it, unlike flexbox's space-between. */
+	display: grid;
+	grid-template-columns: 2rem 1fr 2rem;
 	align-items: center;
-	justify-content: center;
 	gap: 0.5rem;
 	padding: 0.625rem 0.875rem;
 	border-radius: 0.5rem;
 	background: hsl(var(--slate-2));
 	color: hsl(var(--slate-12));
 	font-size: 0.9375rem;
+}
+
+.block-row .hm-row {
+	grid-column: 2;
+	justify-content: center;
+}
+
+.block-row__clear {
+	grid-column: 3;
+	justify-self: center;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	color: hsl(var(--slate-9));
+	font-size: 1.125rem;
+	line-height: 1;
+	cursor: pointer;
+	transition:
+		background var(--duration-moderate-1),
+		color var(--duration-moderate-1);
+}
+
+.block-row__clear:hover {
+	background: hsl(var(--slate-4));
+	color: var(--color-stop);
 }
 
 /* ── About ──────────────────────────────────────────────── */

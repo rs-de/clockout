@@ -139,6 +139,49 @@ test("a session shorter than a minute is discarded instead of closing the block"
 	)
 })
 
+test("the clear button resets a running block back to empty in place, since it's also the last one", async ({
+	page,
+}) => {
+	await setUpTracking(page)
+
+	await page.getByRole("button", { name: "Start" }).click()
+	await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
+	await expect(
+		page.locator('input[aria-label="Start"]').first(),
+	).not.toHaveValue("")
+	await expect(page.locator(".block-list li")).toHaveCount(1)
+
+	await page.getByRole("button", { name: "Clear this entry" }).click()
+
+	// Still exactly one (now empty) block — nothing to collapse away, since
+	// the block being cleared was already the sole/trailing one.
+	await expect(page.locator(".block-list li")).toHaveCount(1)
+	await expect(page.locator('input[aria-label="Start"]').first()).toHaveValue(
+		"",
+	)
+	await expect(page.getByRole("button", { name: "Start" })).toBeVisible()
+})
+
+test("the clear button removes a completed, non-trailing block entirely", async ({
+	page,
+}) => {
+	await setUpTracking(page)
+
+	await fillBlock(page, 0, "07:00", "18:00")
+	// The completed block plus the auto-appended trailing empty one.
+	await expect(page.locator(".block-list li")).toHaveCount(2)
+
+	await page.getByRole("button", { name: "Clear this entry" }).click()
+
+	// Collapses back to just the one (already-trailing) empty block, not
+	// left behind as a second, meaningless empty row.
+	await expect(page.locator(".block-list li")).toHaveCount(1)
+	await expect(page.locator('input[aria-label="Start"]').first()).toHaveValue(
+		"",
+	)
+	await expect(page.getByText("Depot: 0h 00m")).toBeVisible()
+})
+
 test("completing a block auto-appends a new one, and Buchen banks the max-overflow to the depot", async ({
 	page,
 }) => {

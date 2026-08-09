@@ -1406,6 +1406,34 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 										)}
 									/>
 								</div>
+								{/* Only offered once there's actually something to clear — the
+								guaranteed-empty trailing block (see ensureTrailingBlock in
+								time-tracking.ts) has nothing to do, so it never gets one. */}
+								{(block.start !== null || block.end !== null) && (
+									<button
+										type="submit"
+										name="_action"
+										value={`clearBlock-${i}`}
+										class="block-row__clear"
+										aria-label={t("Clear this entry")}
+										mix={on("click", (event) => {
+											event.preventDefault()
+											const form = event.currentTarget.form
+											if (!form) return
+											const startInput = form.elements.namedItem(
+												`block-${i}-start`,
+											) as HTMLInputElement
+											const endInput = form.elements.namedItem(
+												`block-${i}-end`,
+											) as HTMLInputElement
+											startInput.value = ""
+											endInput.value = ""
+											submitBlockEdits(form)
+										})}
+									>
+										×
+									</button>
+								)}
 							</li>
 						))}
 					</ul>

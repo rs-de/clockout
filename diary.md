@@ -206,3 +206,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 67. Move sync status into each submit button; add debounced block-edit autosave
     `(edit app.tsx/app.css/de.ts: ActionButtonBody, name=_action, autosave)`
+
+68. Add a per-block clear (×) button, reusing applyBlockEdits' existing collapse
+    `(edit app.tsx/app.css/de.ts: block-row__clear button; e2e tests)`
