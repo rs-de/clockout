@@ -72,7 +72,6 @@ export const de: Record<string, string> = {
 	"This update couldn't carry over your history — starting fresh from today.":
 		"Dieses Update konnte deinen Verlauf nicht übernehmen — du startest heute neu.",
 	Unlock: "Entsperren",
-	"Unsaved changes": "Ungespeicherte Änderungen",
 	"Used to calculate your quitting time and depot credit.":
 		"Wird verwendet, um deinen Feierabend und die Depot-Gutschrift zu berechnen.",
 	"View on Github": "Auf GitHub ansehen",

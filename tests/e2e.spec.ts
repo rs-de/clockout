@@ -182,6 +182,130 @@ test("the clear button removes a completed, non-trailing block entirely", async 
 	await expect(page.getByText("Depot: 0h 00m")).toBeVisible()
 })
 
+test("pressing Enter while editing a block commits the edit, even when an earlier row's Clear button exists", async ({
+	page,
+}) => {
+	await setUpTracking(page)
+
+	// A completed row 0 (so its Clear button renders) sitting ahead of row 1
+	// in the DOM — implicit Enter-submission used to pick the first
+	// type="submit" button in tree order, which was row 0's Clear button,
+	// not the Save button, silently wiping row 0 instead of saving row 1.
+	await fillBlock(page, 0, "07:00", "18:00")
+	await expect(
+		page.getByRole("button", { name: "Clear this entry" }),
+	).toHaveCount(1)
+
+	const rows = page.locator(".block-list li")
+	const startInput1 = page.locator('input[aria-label="Start"]').nth(1)
+	const endInput1 = page.locator('input[aria-label="End"]').nth(1)
+	await startInput1.fill("09:00")
+	await endInput1.click()
+	await page.keyboard.type("1700")
+	await page.keyboard.press("Enter")
+
+	// Row 0 must survive untouched, and row 1's edit must actually commit —
+	// same proof-of-persistence signal as fillBlock: a new trailing row only
+	// appears once the now-completed row 1's write has actually landed.
+	await expect(rows).toHaveCount(3)
+	await expect(page.locator('input[aria-label="Start"]').first()).toHaveValue(
+		"07:00",
+	)
+	await expect(page.locator('input[aria-label="End"]').first()).toHaveValue(
+		"18:00",
+	)
+	await expect(startInput1).toHaveValue("09:00")
+	await expect(endInput1).toHaveValue("17:00")
+})
+
+test("the Save button reads Synced by default, since edits autosave — Save is only its accessible-name fallback", async ({
+	page,
+}) => {
+	await setUpTracking(page)
+
+	const saveButton = page.getByRole("button", { name: "Save" })
+	// "Save" is still the button's accessible name (a screen reader gets the
+	// full "Save — Synced"), but nothing has been clicked or edited yet, so
+	// this is checking the *default*, not a post-action state.
+	await expect(saveButton).toHaveAccessibleName("Save — Synced")
+	// Sighted users must not see the word "Save" at all here — a manual
+	// click was never the mechanism once autosave exists, so the resting
+	// visible label is "Synced" (+ a checkmark), never a literal call to
+	// save something that's already saved.
+	const visibleText = await saveButton.evaluate((el) => {
+		function collect(node: Node): string {
+			if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ""
+			if (node.nodeType !== Node.ELEMENT_NODE) return ""
+			const element = node as Element
+			if (element.classList.contains("sr-only")) return ""
+			return Array.from(element.childNodes, collect).join("")
+		}
+		return collect(el).trim()
+	})
+	expect(visibleText).toBe("✓Synced")
+})
+
+test("Start/Stop shows no processing state at all — that's the block-form Save button's job", async ({
+	page,
+}) => {
+	await setUpTracking(page)
+
+	// Real action + a settled sync, same as the Save-button tests above — the
+	// difference under test is what the button shows for it: nothing. Only
+	// the block-form's own Save button (which covers the same block edits)
+	// carries any sync status; Start/Stop stays a plain, static label.
+	await page.getByRole("button", { name: "Start" }).click()
+	const toggleButton = page.locator(".toggle-button")
+	await expect(toggleButton).toHaveAccessibleName("Stop")
+	await expect(toggleButton).not.toHaveAttribute("data-busy")
+})
+
+test("Book gets the same busy overlay as Save, but keeps its own label — it's the main button for its own form", async ({
+	page,
+}) => {
+	await setUpTracking(page)
+
+	await fillBlock(page, 0, "07:00", "18:00")
+	const bookButton = page.getByRole("button", { name: "Book" })
+	await bookButton.click()
+	// Same status treatment Book already had (icon + label, unlike Save's
+	// label-swap) — this test's actual point is the `data-busy` attribute
+	// below, which now drives the same overlay scrim Save's button gets.
+	await expect(bookButton).toHaveAccessibleName(/Synced/)
+	await expect(bookButton).toHaveAttribute("data-busy", "false")
+})
+
+test("editing a block row autosaves once focus leaves the row, not the individual field", async ({
+	page,
+}) => {
+	await setUpTracking(page)
+
+	const rows = page.locator(".block-list li")
+	const startInput = page.locator('input[aria-label="Start"]').first()
+	const endInput = page.locator('input[aria-label="End"]').first()
+	const saveButton = page.getByRole("button", { name: "Save" })
+
+	await startInput.fill("07:00")
+	// Moving within the same row (start -> end) must not commit yet — a
+	// premature commit here is what silently corrupted the very next
+	// keystroke (see the row-vs-field autosave granularity in app.tsx). Still
+	// just the one (open) row proves nothing's been submitted yet — the Save
+	// button's own status can't be used as that signal here, since it reads
+	// "Synced" by default the moment autosave exists, before any edit at all.
+	await endInput.click()
+	await expect(rows).toHaveCount(1)
+
+	await endInput.fill("18:00")
+	// Leaving the row (without ever clicking Save) is what commits it.
+	await endInput.evaluate((el: HTMLInputElement) => el.blur())
+
+	// The completed block plus the auto-appended trailing empty one — same
+	// proof-of-persistence signal fillBlock uses, just reached via autosave
+	// instead of the manual Save click.
+	await expect(rows).toHaveCount(2)
+	await expect(saveButton).toHaveAccessibleName(/Synced/)
+})
+
 test("completing a block auto-appends a new one, and Buchen banks the max-overflow to the depot", async ({
 	page,
 }) => {

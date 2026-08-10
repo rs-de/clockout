@@ -153,15 +153,6 @@ small {
 	border-width: 2px;
 }
 
-.btn-status-dot {
-	display: inline-block;
-	width: 0.4em;
-	height: 0.4em;
-	border-radius: 50%;
-	background: currentColor;
-	opacity: 0.6;
-}
-
 .btn-status-check,
 .btn-status-warn {
 	font-size: 0.9em;
@@ -642,6 +633,14 @@ select:disabled {
 	gap: 0.75rem;
 }
 
+/* Genuinely empty (see handleClearSubmit in app.tsx) — exists only as a
+   separate form= target for each row's Clear button. display: contents
+   keeps it from claiming a flex slot (and thus an extra .time-page gap) of
+   its own among .time-page's other direct children. */
+.clear-form {
+	display: contents;
+}
+
 .block-list {
 	display: flex;
 	flex-direction: column;
@@ -801,6 +800,26 @@ select:disabled {
 
 .btn-primary:hover:not(:disabled) {
 	border-color: hsl(var(--primary-9));
+}
+
+/* An autosave in flight covers the button's own background with a
+   translucent scrim rather than a second in-flow status line — same "busy
+   veil" language as .loading-screen, just button-sized. Icon/text paint on
+   top since ::after is the button's last box in paint order. Gated on the
+   `data-busy` attribute, which only the block-form's main Save button ever
+   sets — Start/Stop, Book, and every other button keep their original
+   icon-plus-label status treatment (ActionButtonBody's `autosaveEnabled`
+   defaults to false for them), unaffected by any of this. */
+.btn[data-busy="true"] {
+	position: relative;
+}
+
+.btn[data-busy="true"]::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: hsl(var(--slate-1) / 0.65);
 }
 
 .toggle-button {

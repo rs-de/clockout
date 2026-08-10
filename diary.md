@@ -209,3 +209,9 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 68. Add a per-block clear (×) button, reusing applyBlockEdits' existing collapse
     `(edit app.tsx/app.css/de.ts: block-row__clear button; e2e tests)`
+
+69. Switch block-edit autosave to row-blur; Save button shows live sync status
+    `(edit app.tsx/app.css: autosaveOnFocusOut; ActionButtonBody status)`
+
+70. Fix Enter on block inputs: wrong-button submit, then a commit/remount race
+    `(edit app.tsx: clear-form + form=; blur-before-commit guard; e2e tests)`

@@ -144,12 +144,10 @@ function buildExampleView(example: Example): View {
 // any sync status could ever be seen on the button, so they keep their
 // full-page loading spinner instead.
 type ActionName = "toggle" | "saveBlocks" | "book"
-type ActionStatus = "idle" | "pending" | "busy" | "synced" | "error"
+type ActionStatus = "idle" | "busy" | "synced" | "error"
 
 function actionStatusText(status: ActionStatus, t: Translator): string | null {
 	switch (status) {
-		case "pending":
-			return t("Unsaved changes")
 		case "busy":
 			return t("Syncing...")
 		case "synced":
@@ -162,27 +160,78 @@ function actionStatusText(status: ActionStatus, t: Translator): string | null {
 }
 
 /**
- * Renders a submit button's content: the label never changes (so the
- * button's hit target/meaning stays stable), an icon is prepended for
- * non-idle status, and a visually-hidden span appends the status in words —
- * so a screen reader announces e.g. "Save — Synced" while sighted users see
- * just a small icon next to the label, not a second line of text.
+ * Renders a submit button's content: an icon is prepended for non-idle
+ * status, and a visually-hidden span appends the status in words — so a
+ * screen reader announces e.g. "Save — Synced" while sighted users see just
+ * a small icon next to the label.
+ *
+ * Only the block-form's *own* main button (Save) shows any processing state
+ * at all — a screen's other buttons defer to it rather than duplicating the
+ * signal:
+ * - `showStatus: false` (Start/Stop — secondary to the block-form's Save
+ *   button that already covers the same edits) renders *only* `label`,
+ *   unconditionally: no icon, no sr-only status suffix, nothing that varies
+ *   with `status`. It's a plain, static button.
+ * - `autosaveEnabled` (Save itself, now that edits autosave on blur — see
+ *   `autosaveOnFocusOut`) means "Save" is never really an accurate call to
+ *   action for it — there's nothing a click does that autosave hasn't
+ *   already done — so it isn't the resting state at all: the button defaults
+ *   to a constant "Synced" + green check the moment it exists, and only
+ *   swaps the icon for a spinner while a save is actually in flight, never
+ *   the word. `label` ("Save") is reserved for the genuine
+ *   progressive-enhancement fallback (no JS, so no autosave, so a real click
+ *   is the only thing that saves anything) and for error (the word users
+ *   need to see in order to know retrying is what a click does). In this app
+ *   that fallback window is vanishingly small — this component doesn't
+ *   exist until the client-rendered tracking screen mounts — but the
+ *   distinction is kept honest rather than hard-coded, in case a slower/
+ *   no-JS path ever renders it for real.
+ * - Neither flag (Book) keeps the original icon-plus-label treatment: it's
+ *   the main button for its *own* form, so — unlike Start/Stop — it does get
+ *   a busy indicator (its `data-busy` attribute drives the same overlay
+ *   scrim as Save's, see app.css), but unlike Save it isn't autosaved, so
+ *   "Book" stays the literal, permanent label; nothing here ever swaps it
+ *   for "Synced".
+ *
+ * The accessible name stays fully descriptive for `autosaveEnabled` and the
+ * default variant alike ("Save — Synced" / "Book — Syncing...") via a hidden
+ * prefix, even where the visible word doesn't itself track busy vs synced.
  */
 function ActionButtonBody({
 	status,
 	label,
 	t,
+	autosaveEnabled = false,
+	showStatus = true,
 }: {
 	status: ActionStatus
 	label: string
 	t: Translator
+	autosaveEnabled?: boolean
+	showStatus?: boolean
 }): RemixNode {
+	if (!showStatus) return <>{label}</>
+	if (autosaveEnabled && status !== "error") {
+		const isBusy = status === "busy"
+		return (
+			<>
+				{isBusy ? (
+					<span class="spinner" aria-hidden="true" />
+				) : (
+					<span class="btn-status-check" aria-hidden="true">
+						✓
+					</span>
+				)}
+				<span class="sr-only">
+					{label} — {isBusy ? t("Syncing...") : t("Synced")}
+				</span>
+				<span aria-hidden="true">{t("Synced")}</span>
+			</>
+		)
+	}
 	const statusText = actionStatusText(status, t)
 	return (
 		<>
-			{status === "pending" && (
-				<span class="btn-status-dot" aria-hidden="true" />
-			)}
 			{status === "busy" && <span class="spinner" aria-hidden="true" />}
 			{status === "synced" && (
 				<span class="btn-status-check" aria-hidden="true">
@@ -1132,18 +1181,6 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 	// re-show the landing screen the instant workedSec drops back to 0.
 	let dismissed = false
 
-	// Debounced autosave for the block-edit time inputs: typing resets this
-	// timer, so a save only actually fires once the user pauses. The manual
-	// Save button below stays live the whole time — this is a JS enhancement
-	// layered on top of it, not a replacement (see progressive-enhancement
-	// paradigm doc). `autosavePending` renders as a small dot on the Save
-	// button while the timer is armed but hasn't fired yet.
-	let autosaveTimer: ReturnType<typeof setTimeout> | null = null
-	let autosavePending = false
-	handle.signal.addEventListener("abort", () => {
-		if (autosaveTimer !== null) clearTimeout(autosaveTimer)
-	})
-
 	return () => {
 		const {
 			data,
@@ -1157,18 +1194,25 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 			actionStatus = () => "idle",
 			skipStartLanding,
 		} = handle.props
+		// Examples are in-memory-only demos (see `actionStatus`'s own doc above)
+		// — no real save/sync ever happens for them, so the Save button must
+		// stay at its plain "Save" fallback rather than claiming a "Synced"
+		// state it can't actually back up.
+		const autosaveEnabled = handle.props.actionStatus !== undefined
 		const nowSec = Math.floor(now.getTime() / 1000)
 		const summary = summarize(data, now)
 		const dateFormat = data.settings.dateFormat
 
-		// Shared by the block-form's submit handler and the debounced autosave
-		// timer below, so both paths parse/commit edits identically.
+		// Set immediately before programmatically blurring a field as part of
+		// handling block-form's own submit (see that handler below), and
+		// consumed by the very next `autosaveOnFocusOut` call it triggers —
+		// swallows the one resulting row-focusout so it doesn't *also* fire
+		// its own redundant, racy submit right on top of the real one.
+		let suppressAutosave = false
+
+		// Shared by the block-form's submit handler and the on-blur autosave
+		// below, so both paths parse/commit edits identically.
 		function submitBlockEdits(form: HTMLFormElement) {
-			if (autosaveTimer !== null) {
-				clearTimeout(autosaveTimer)
-				autosaveTimer = null
-			}
-			autosavePending = false
 			const formData = new FormData(form)
 			const edits = data.blocks.map((_, i) => ({
 				start: parseTimeInput(
@@ -1180,15 +1224,89 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 			onBlockFormSubmit(edits)
 		}
 
-		function scheduleAutosave(form: HTMLFormElement | null) {
+		// Autosave fires on `focusout` of a block *row*, not a debounced
+		// "input" and not a per-field "change" either — both were tried and
+		// discarded:
+		//
+		// - A debounce timer fires mid-edit (e.g. the user pauses between
+		//   typing the two minute digits): an `<input type="time">` only
+		//   reports a complete "HH:MM" once every segment is filled, so
+		//   whatever's there so far reads back as `""`, which parseTimeInput
+		//   treats as "cleared", silently wiping the field.
+		// - A per-field "change" listener avoids that (it only fires once a
+		//   field is both blurred and complete), but each commit re-renders
+		//   the row, and this row's start/end inputs sit either side of an
+		//   unkeyed `–` separator span — remounting one keyed sibling (the
+		//   field that just committed, via its own `key`) can make the
+		//   reconciler reposition the *other* sibling too, even though its
+		//   own props never changed. Repositioning a still-focused
+		//   `<input type="time">` resets its native in-progress digit
+		//   buffer, silently dropping whatever the user is mid-typing into
+		//   it — reproduced by editing one field, tabbing to the next, and
+		//   typing its minute segment as two separate keystrokes: the second
+		//   digit gets dropped. This is exactly the "reading the whole form
+		//   only once, at actual submit" hazard `applyBlockEdits` already
+		//   documents — it just turns out per-field autosave *is* triggering
+		//   mid-edit reads, one field early.
+		//
+		// Gating on the *row* rather than the whole form (each `<li>` has a
+		// stable, index-based key — unlike its own start/end inputs, it never
+		// remounts from an edit, so committing on its focusout can't corrupt
+		// another row the same way) keeps the safety property — never fires
+		// while this row's own start/end pair is mid-edit, since moving
+		// between them (or to this row's Clear button) doesn't leave the
+		// `<li>` — while still saving each row the moment the user actually
+		// moves on from it, rather than only once they leave the whole form.
+		function autosaveOnFocusOut(
+			event: FocusEvent & { currentTarget: HTMLElement },
+		) {
+			if (suppressAutosave) {
+				suppressAutosave = false
+				return
+			}
+			const row = event.currentTarget
+			const form = row.closest("form")
+			const relatedTarget = event.relatedTarget as Node | null
 			if (!form) return
-			autosavePending = true
-			if (autosaveTimer !== null) clearTimeout(autosaveTimer)
-			autosaveTimer = setTimeout(() => {
-				autosaveTimer = null
-				submitBlockEdits(form)
-			}, 1200)
-			handle.update()
+			if (relatedTarget && row.contains(relatedTarget)) return
+			submitBlockEdits(form)
+		}
+
+		// Each row's Clear (×) button lives visually inside a `<li>` of the
+		// block-form's own list, but a `<form>` can't nest inside another
+		// `<form>` — so it can't have its own wrapping form there without
+		// pulling it out of the row entirely. The `form="clear-form"`
+		// attribute (on the button, below) solves that the standards way: it
+		// points the button at this separate, empty sibling form instead of
+		// its nearest DOM ancestor, so the button stays exactly where it
+		// visually belongs while being a *member of a different form* for
+		// submission purposes — which is what actually matters here. A
+		// `type="submit"` button only ever contends for its *own* form's
+		// implicit-Enter-submission (see the Enter-key bug this replaced),
+		// so being consistently a separate form outright — not just a
+		// same-form button typed to opt out — means this can't recur if
+		// another button is ever added to a row later.
+		function handleClearSubmit(
+			event: SubmitEvent & { currentTarget: HTMLFormElement },
+		) {
+			event.preventDefault()
+			const submitter = event.submitter as HTMLButtonElement | null
+			const match = submitter?.value.match(/^clearBlock-(\d+)$/)
+			if (!match) return
+			const index = match[1]
+			const form = document.getElementById(
+				"block-form",
+			) as HTMLFormElement | null
+			if (!form) return
+			const startInput = form.elements.namedItem(
+				`block-${index}-start`,
+			) as HTMLInputElement
+			const endInput = form.elements.namedItem(
+				`block-${index}-end`,
+			) as HTMLInputElement
+			startInput.value = ""
+			endInput.value = ""
+			submitBlockEdits(form)
 		}
 
 		// A landing screen replaces the normal tracking view whenever there's
@@ -1373,16 +1491,55 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 						})}
 					</p>
 				</div>
+				{/* Empty on purpose — see handleClearSubmit's comment. Exists only
+				so each row's Clear button can point `form="clear-form"` at a
+				form that isn't block-form, while staying physically inside
+				block-form's own markup. display: contents (app.css) keeps it
+				from taking up a flex slot of its own in .time-page. */}
 				<form
+					id="clear-form"
+					class="clear-form"
+					mix={on("submit", handleClearSubmit)}
+				/>
+				<form
+					id="block-form"
 					class="block-form"
 					mix={on("submit", (event) => {
 						event.preventDefault()
-						submitBlockEdits(event.currentTarget)
+						const form = event.currentTarget
+						// Enter-triggered implicit submission (e.g. finishing a
+						// block's end time and pressing Enter) doesn't blur the
+						// focused field first, unlike Tab or clicking away — but
+						// the commit below will remount that row's inputs (the
+						// resync `key`, once their value changes), and remounting
+						// a still-focused input blurs it, which would otherwise
+						// retrigger that row's own focusout-autosave a second
+						// time, racing the remount and reading a
+						// transiently-empty DOM mid-swap instead of what was just
+						// saved — silently wiping the very edit Enter was meant
+						// to commit. Blurring explicitly, first, makes this
+						// behave like every other commit already does safely: no
+						// field is still focused by the time the remount lands,
+						// so there's nothing left for it to blur.
+						// `suppressAutosave` swallows the resulting focusout so
+						// it doesn't also fire a redundant, racy submit of its
+						// own right on top of this one.
+						suppressAutosave = true
+						const active = document.activeElement
+						if (active instanceof HTMLElement && form.contains(active)) {
+							active.blur()
+						}
+						suppressAutosave = false
+						submitBlockEdits(form)
 					})}
 				>
 					<ul class="block-list">
 						{data.blocks.map((block: Block, i: number) => (
-							<li key={i} class="data-row block-row">
+							<li
+								key={i}
+								class="data-row block-row"
+								mix={on("focusout", autosaveOnFocusOut)}
+							>
 								<div class="hm-row">
 									<input
 										key={`start-${i}-${block.start ?? "empty"}`}
@@ -1390,9 +1547,6 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 										name={`block-${i}-start`}
 										aria-label={t("Start")}
 										defaultValue={timeInputValue(block.start)}
-										mix={on("input", (event) =>
-											scheduleAutosave(event.currentTarget.form),
-										)}
 									/>
 									<span aria-hidden="true">–</span>
 									<input
@@ -1401,9 +1555,6 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 										name={`block-${i}-end`}
 										aria-label={t("End")}
 										defaultValue={timeInputValue(block.end)}
-										mix={on("input", (event) =>
-											scheduleAutosave(event.currentTarget.form),
-										)}
 									/>
 								</div>
 								{/* Only offered once there's actually something to clear — the
@@ -1411,25 +1562,25 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 								time-tracking.ts) has nothing to do, so it never gets one. */}
 								{(block.start !== null || block.end !== null) && (
 									<button
+										// form="clear-form", not block-form (its nearest DOM
+										// ancestor): a real type="submit" button here would
+										// otherwise be the *first* submit control in block-form's
+										// own tree order (it sits inside the block list, ahead of
+										// the Save button below), making it the browser's
+										// implicit-Enter-submission target for every field in that
+										// form — pressing Enter while editing any block's time
+										// would silently trigger *this* button (clearing that
+										// block) instead of committing the edit. Pointing it at the
+										// separate clear-form sidesteps that outright: it's simply
+										// never a candidate for block-form's own implicit
+										// submission, regardless of where it sits in the DOM. See
+										// handleClearSubmit for the rest of the handling.
 										type="submit"
+										form="clear-form"
 										name="_action"
 										value={`clearBlock-${i}`}
 										class="block-row__clear"
 										aria-label={t("Clear this entry")}
-										mix={on("click", (event) => {
-											event.preventDefault()
-											const form = event.currentTarget.form
-											if (!form) return
-											const startInput = form.elements.namedItem(
-												`block-${i}-start`,
-											) as HTMLInputElement
-											const endInput = form.elements.namedItem(
-												`block-${i}-end`,
-											) as HTMLInputElement
-											startInput.value = ""
-											endInput.value = ""
-											submitBlockEdits(form)
-										})}
 									>
 										×
 									</button>
@@ -1443,11 +1594,13 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 						value="saveBlocks"
 						class="btn btn-primary"
 						aria-live="polite"
+						data-busy={actionStatus("saveBlocks") === "busy"}
 					>
 						{ActionButtonBody({
-							status: autosavePending ? "pending" : actionStatus("saveBlocks"),
+							status: actionStatus("saveBlocks"),
 							label: t("Save"),
 							t,
+							autosaveEnabled,
 						})}
 					</button>
 				</form>
@@ -1470,6 +1623,7 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 							status: actionStatus("toggle"),
 							label: summary.isRunning ? t("Stop") : t("Start"),
 							t,
+							showStatus: false,
 						})}
 					</button>
 				</form>
@@ -1556,6 +1710,7 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 						value="book"
 						class="btn btn-primary"
 						aria-live="polite"
+						data-busy={actionStatus("book") === "busy"}
 					>
 						{ActionButtonBody({
 							status: actionStatus("book"),
