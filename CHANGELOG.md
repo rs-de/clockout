@@ -4,6 +4,34 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.0.0] - 2026-08-10
+
+### Added
+
+- Block-edit time inputs autosave once a row is finished (on blur) —
+  editing a block's start/end no longer requires a manual Save click for
+  every change; the always-visible Save button still works the same for
+  anyone without JS.
+- A per-block Clear (×) button removes a completed entry outright, or
+  resets it in place if it's the trailing one.
+
+### Changed
+
+- The block-form's Save button reflects live sync status instead of a
+  static label: it reads "Synced" (with a checkmark) once autosave is
+  active, and shows a spinner while a save is actually in flight — Start/
+  Stop and Book keep their own, separate status treatment.
+
+### Fixed
+
+- Pressing Enter in a block's time input no longer clears an unrelated,
+  earlier block instead of saving the edit — the per-row Clear button no
+  longer competes with Save for the browser's implicit Enter-submission.
+- Pressing Enter to finish a block edit no longer silently discards it —
+  a race between autosave's own display resync and the still-focused
+  field (Enter, unlike Tab or clicking away, doesn't blur the field
+  first) could overwrite the just-saved value with nothing.
+
 ## [0.4.0] - 2026-07-30
 
 ### Added
@@ -50,5 +78,6 @@ follows [Keep a Changelog](https://keepachangelog.com/); versioning is
   model) no longer crashes the app on load — it starts fresh under the
   same id/password, with a one-time notice explaining the reset.
 
+[1.0.0]: https://github.com/rs-de/clockout/compare/v0.4.0...v1.0.0
 [0.4.0]: https://github.com/rs-de/clockout/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/rs-de/clockout/compare/v0.2.5...v0.3.0
