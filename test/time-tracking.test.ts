@@ -5,6 +5,7 @@ import {
 	applyBlockEdits,
 	blockDurationSec,
 	bookDay,
+	clearBookingUndo,
 	createTrackingData,
 	DEFAULT_DAILY_MAX,
 	DEFAULT_DAILY_MINIMUM,
@@ -21,6 +22,7 @@ import {
 	stopBlock,
 	summarize,
 	type TrackingData,
+	unbookDay,
 	workedSec,
 } from "../app/utils/time-tracking.ts"
 
@@ -570,6 +572,99 @@ describe("bookDay", () => {
 		// Booked exactly what was worked (under the max) — banks nothing on
 		// top, so the depot is unchanged from before this booking.
 		assert.equal(depotSec(booked), 5 * 60)
+	})
+
+	test("keeps the pre-booking blocks on the new ledger entry, for unbookDay", () => {
+		const preBookingBlocks = [{ start: 0, end: 8 * H }]
+		const data: TrackingData = {
+			id: "test",
+			settings: settings(),
+			blocks: preBookingBlocks,
+			bookings: [],
+		}
+		const booked = bookDay(data, 8 * H, 8 * H)
+		assert.deepEqual(booked.bookings.at(-1)?.blocks, preBookingBlocks)
+	})
+})
+
+describe("unbookDay", () => {
+	test("restores the pre-booking blocks and drops the booking", () => {
+		const preBookingBlocks = [{ start: 0, end: 8 * H }]
+		const data: TrackingData = {
+			id: "test",
+			settings: settings(),
+			blocks: preBookingBlocks,
+			bookings: [],
+		}
+		const booked = bookDay(data, 8 * H, 8 * H)
+		const unbooked = unbookDay(booked)
+		assert.deepEqual(unbooked.blocks, preBookingBlocks)
+		assert.equal(unbooked.bookings.length, 0)
+	})
+
+	test("is a no-op once the last booking's undo snapshot has been cleared", () => {
+		const data: TrackingData = {
+			id: "test",
+			settings: settings(),
+			blocks: [{ start: null, end: null }],
+			bookings: [
+				{ t: -1, workedSec: 8 * H, bookingSec: 8 * H, depotAfterSec: 0 },
+			],
+		}
+		assert.deepEqual(unbookDay(data), data)
+	})
+
+	test("is a no-op with no bookings at all", () => {
+		const data: TrackingData = {
+			id: "test",
+			settings: settings(),
+			blocks: [{ start: null, end: null }],
+			bookings: [],
+		}
+		assert.deepEqual(unbookDay(data), data)
+	})
+})
+
+describe("clearBookingUndo", () => {
+	test("strips the undo snapshot off the last booking, keeping its totals", () => {
+		const data: TrackingData = {
+			id: "test",
+			settings: settings(),
+			blocks: [{ start: null, end: null }],
+			bookings: [
+				{
+					t: -1,
+					workedSec: 8 * H,
+					bookingSec: 8 * H,
+					depotAfterSec: 0,
+					blocks: [{ start: 0, end: 8 * H }],
+				},
+			],
+		}
+		const cleared = clearBookingUndo(data)
+		assert.equal(cleared.bookings.at(-1)?.blocks, undefined)
+		assert.equal(cleared.bookings.at(-1)?.bookingSec, 8 * H)
+		assert.equal(cleared.bookings.at(-1)?.depotAfterSec, 0)
+	})
+
+	test("is a no-op once already cleared, or with no bookings", () => {
+		const withoutBlocks: TrackingData = {
+			id: "test",
+			settings: settings(),
+			blocks: [{ start: null, end: null }],
+			bookings: [
+				{ t: -1, workedSec: 8 * H, bookingSec: 8 * H, depotAfterSec: 0 },
+			],
+		}
+		assert.deepEqual(clearBookingUndo(withoutBlocks), withoutBlocks)
+
+		const empty: TrackingData = {
+			id: "test",
+			settings: settings(),
+			blocks: [{ start: null, end: null }],
+			bookings: [],
+		}
+		assert.deepEqual(clearBookingUndo(empty), empty)
 	})
 })
 

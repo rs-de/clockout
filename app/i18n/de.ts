@@ -9,6 +9,7 @@ export const de: Record<string, string> = {
 	"Back to examples": "Zurück zu den Beispielen",
 	Book: "Buchen",
 	"Booked out for the day": "Feierabend gebucht",
+	"Booked: {duration}": "Gebucht: {duration}",
 	"Booking time": "Buchungszeit",
 	"Booking time can't exceed {max}.":
 		"Buchungszeit darf {max} nicht überschreiten.",
@@ -76,6 +77,7 @@ export const de: Record<string, string> = {
 		"Wird verwendet, um deinen Feierabend und die Depot-Gutschrift zu berechnen.",
 	"View on Github": "Auf GitHub ansehen",
 	"Welcome back": "Willkommen zurück",
+	"Worked: {duration}": "Gearbeitet: {duration}",
 	"Wrong password.": "Falsches Passwort.",
 	h: "h",
 	m: "min",

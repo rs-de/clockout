@@ -266,13 +266,14 @@ test("Book gets the same busy overlay as Save, but keeps its own label — it's 
 	await setUpTracking(page)
 
 	await fillBlock(page, 0, "07:00", "18:00")
-	const bookButton = page.getByRole("button", { name: "Book" })
-	await bookButton.click()
-	// Same status treatment Book already had (icon + label, unlike Save's
-	// label-swap) — this test's actual point is the `data-busy` attribute
-	// below, which now drives the same overlay scrim Save's button gets.
-	await expect(bookButton).toHaveAccessibleName(/Synced/)
-	await expect(bookButton).toHaveAttribute("data-busy", "false")
+	await page.getByRole("button", { name: "Book" }).click()
+	// Booking flips straight to the Feierabend landing screen — Book's own
+	// sync status has to surface on *that* screen's Back button instead,
+	// since the Book button itself is gone the instant the click resolves
+	// (see the comment on Back's ActionButtonBody call in app.tsx).
+	const backButton = page.getByRole("button", { name: "Back" })
+	await expect(backButton).toHaveAccessibleName(/Synced/)
+	await expect(backButton).toHaveAttribute("data-busy", "false")
 })
 
 test("editing a block row autosaves once focus leaves the row, not the individual field", async ({
@@ -325,16 +326,45 @@ test("completing a block auto-appends a new one, and Buchen banks the max-overfl
 	await page.getByRole("button", { name: "Book" }).click()
 
 	await expect(page.getByText("Depot: 1h 05m")).toBeVisible()
-	// Booking resets the day: back to a single empty block.
-	await expect(page.locator(".block-list li")).toHaveCount(1)
-	await expect(page.locator('input[aria-label="Start"]').first()).toHaveValue(
-		"",
-	)
-	// The reset-to-empty blocks must not read as "haven't started yet" and
-	// project a fresh same-day quitting time — the day's already booked.
+	// Booking resets the day (proven in unit tests) and, since the reset-to-
+	// empty blocks must not read as "haven't started yet" and project a
+	// fresh same-day quitting time, lands on the Feierabend landing screen
+	// instead of a bogus in-progress view.
 	const stat = page.locator(".time-stat--primary")
 	await expect(stat).toHaveText("Done for today — see you tomorrow!")
 	await expect(stat).toHaveAttribute("data-done", "true")
+})
+
+test("the Feierabend screen shows a day summary, and Back undoes the booking", async ({
+	page,
+}) => {
+	await setUpTracking(page)
+
+	await fillBlock(page, 0, "09:00", "17:00")
+	await expect(page.getByText("Depot: 0h 00m")).toBeVisible()
+
+	await page.getByRole("button", { name: "Book" }).click()
+
+	// Under the daily max, booked in full — nothing banked or drawn down.
+	await expect(page.getByText("Worked: 8h 00m")).toBeVisible()
+	await expect(page.getByText("Booked: 8h 00m")).toBeVisible()
+	await expect(page.getByText("Depot: 0h 00m")).toBeVisible()
+
+	await page.getByRole("button", { name: "Back" }).click()
+
+	// Undo restores the exact block that was folded into the booking, not
+	// just an empty one — and the booking itself is gone from the ledger.
+	await expect(page.locator(".block-list li")).toHaveCount(2)
+	await expect(page.locator('input[aria-label="Start"]').first()).toHaveValue(
+		"09:00",
+	)
+	await expect(page.locator('input[aria-label="End"]').first()).toHaveValue(
+		"17:00",
+	)
+	await expect(page.getByText("Depot: 0h 00m")).toBeVisible()
+	await expect(
+		page.getByText("Done for today — see you tomorrow!"),
+	).not.toBeVisible()
 })
 
 test("quitting time freezes once the minimum is covered and tracking stops, instead of drifting", async ({
@@ -379,24 +409,49 @@ test("booking time can't exceed the daily max; native validation blocks submit",
 	)
 
 	// Back within range: submit goes through (proven by the sync status
-	// appearing on the Book button itself — a blocked submit never fires
-	// handleBookDay/syncEngine.sync).
+	// appearing on the Feierabend landing's Back button — a blocked submit
+	// never fires handleBookDay/syncEngine.sync, so it'd never reach that
+	// screen at all).
 	await bookingHours.fill("9")
 	await bookingMinutes.fill("55")
-	const bookButton = page.getByRole("button", { name: "Book" })
-	await bookButton.click()
-	await expect(bookButton).toHaveAccessibleName(/Synced/)
+	await page.getByRole("button", { name: "Book" }).click()
+	await expect(page.getByRole("button", { name: "Back" })).toHaveAccessibleName(
+		/Synced/,
+	)
 })
 
 test("a short day's booking time is topped up from the depot, capped at what's available", async ({
 	page,
 }) => {
+	// A fixed, mocked Date so "the next day" below is a real calendar-day
+	// jump the app's own Date.now() sees too, not just the typed block
+	// times — needed to exercise clearBookingUndo's actual trigger (Start
+	// work on a genuinely new day), not just a same-session reload.
+	// setFixedTime (not install/setSystemTime) keeps real timers running,
+	// since the app's own 1s live-tick interval and this row-editing
+	// form's real focus/blur timing both depend on them firing normally.
+	await page.clock.setFixedTime(new Date("2026-08-11T10:00:00"))
 	await setUpTracking(page)
 
 	// Bank 1h05m of depot: 11h worked, only 9h55m of it fits the daily max.
 	await fillBlock(page, 0, "07:00", "18:00")
 	await page.getByRole("button", { name: "Book" }).click()
 	await expect(page.getByText("Depot: 1h 05m")).toBeVisible()
+
+	// Cross into the next calendar day — the booking's undo snapshot is
+	// only kept "until a new day begins" (time-tracking.ts's
+	// clearBookingUndo), so starting work below folds it away for good;
+	// the 1h05m depot credit itself, being the ledger's own running total,
+	// carries over regardless.
+	await page.clock.setFixedTime(new Date("2026-08-12T09:00:00"))
+	await page.reload()
+	await page.getByRole("button", { name: "Start work" }).click()
+	await page.getByRole("button", { name: "Stop" }).click()
+	// Stop's own discard-and-reset re-render is async (setUpTracking waits
+	// on this same signal) — without it, the next fillBlock's fill() can
+	// race the pending remount and land in the block's old, about-to-be-
+	// replaced input instance.
+	await expect(page.getByRole("button", { name: "Start" })).toBeVisible()
 
 	// A short 2h day next — reload so the booking field's default (only set
 	// via defaultValue at mount) actually reflects the fresh state, the same
@@ -425,9 +480,13 @@ test("a short day's booking time is topped up from the depot, capped at what's a
 	await expect(page.getByText("Depot after booking: 0h 00m")).toBeVisible()
 	await page.getByRole("button", { name: "Book" }).click()
 	// Booking with nothing worked since the last reload lands on the "done
-	// for today" landing screen — dismiss it to see the depot stat again.
+	// for today" landing screen — Back undoes it, restoring both the block
+	// and the depot to what they were right before this booking.
 	await page.getByRole("button", { name: "Back" }).click()
-	await expect(page.getByText("Depot: 0h 00m")).toBeVisible()
+	await expect(page.getByText("Depot: 1h 05m")).toBeVisible()
+	await expect(page.locator('input[aria-label="Start"]').first()).toHaveValue(
+		"09:00",
+	)
 })
 
 test("clicking the logo from an example re-resolves the view instead of freezing it", async ({

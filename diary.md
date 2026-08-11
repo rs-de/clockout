@@ -215,3 +215,9 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 70. Fix Enter on block inputs: wrong-button submit, then a commit/remount race
     `(edit app.tsx: clear-form + form=; blur-before-commit guard; e2e tests)`
+
+71. Feierabend screen shows day summary; Back undoes the booking until next day starts
+    `(edit time-tracking.ts: Booking.blocks snapshot, unbookDay; app.tsx/de.ts; e2e tests)`
+
+72. Feierabend icon varies by season/month (tulips/ice cream/leaf/fireplace/tree)
+    `(add getSeason to date-format.ts, incl. a December-only "christmas"; FeierabendIcon in app.tsx; app.css)`

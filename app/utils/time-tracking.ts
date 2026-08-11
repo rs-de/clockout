@@ -44,6 +44,12 @@ export type Booking = {
 	 * knowable by comparing this to `workedSec`, never tracked separately. */
 	bookingSec: number
 	depotAfterSec: number
+	/** Snapshot of the day's blocks at the moment of booking, kept only so
+	 * an accidental Book can be undone via `unbookDay` — stripped (see
+	 * `clearBookingUndo`) once the next day's tracking actually starts, at
+	 * which point this booking becomes a pure historical ledger entry like
+	 * any other. */
+	blocks?: Block[]
 }
 
 export type TrackingData = {
@@ -328,8 +334,41 @@ export function bookDay(
 				workedSec: worked,
 				bookingSec: clampedBookingSec,
 				depotAfterSec: depotSec(data) + depotDelta,
+				blocks: data.blocks,
 			},
 		],
+	}
+}
+
+/**
+ * Reverses the most recent `bookDay`, restoring the blocks it folded in and
+ * dropping that booking from the ledger. Only possible while that booking
+ * still carries its `blocks` snapshot — a no-op once the next day's
+ * tracking has started and `clearBookingUndo` has stripped it.
+ */
+export function unbookDay(data: TrackingData): TrackingData {
+	const last = data.bookings.at(-1)
+	if (!last?.blocks) return data
+	return {
+		...data,
+		blocks: last.blocks,
+		bookings: data.bookings.slice(0, -1),
+	}
+}
+
+/**
+ * Strips the undo snapshot off the most recent booking once the next day's
+ * tracking actually starts (called from `startBlock`'s call sites) — from
+ * that point on it's a pure historical ledger entry, holding only the
+ * aggregate totals, same as every booking before it.
+ */
+export function clearBookingUndo(data: TrackingData): TrackingData {
+	const last = data.bookings.at(-1)
+	if (!last?.blocks) return data
+	const { blocks: _blocks, ...withoutBlocks } = last
+	return {
+		...data,
+		bookings: [...data.bookings.slice(0, -1), withoutBlocks],
 	}
 }
 

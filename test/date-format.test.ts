@@ -5,6 +5,7 @@ import {
 	formatClockTime,
 	formatDayMonth,
 	formatWeekdayName,
+	getSeason,
 } from "../app/utils/date-format.ts"
 
 // 2026-07-17 is a Friday.
@@ -49,5 +50,20 @@ describe("formatClockTime", () => {
 	test("pads single-digit hours and minutes", () => {
 		const earlyMorning = new Date(2026, 6, 17, 6, 5)
 		assert.equal(formatClockTime(earlyMorning, "de"), "06:05")
+	})
+})
+
+describe("getSeason", () => {
+	test("meteorological, Northern-hemisphere-fixed boundaries", () => {
+		assert.equal(getSeason(new Date(2026, 0, 15)), "winter") // Jan
+		assert.equal(getSeason(new Date(2026, 1, 15)), "winter") // Feb
+		assert.equal(getSeason(new Date(2026, 2, 1)), "spring") // Mar 1
+		assert.equal(getSeason(new Date(2026, 4, 31)), "spring") // May 31
+		assert.equal(getSeason(new Date(2026, 5, 1)), "summer") // Jun 1
+		assert.equal(getSeason(new Date(2026, 7, 31)), "summer") // Aug 31
+		assert.equal(getSeason(new Date(2026, 8, 1)), "autumn") // Sep 1
+		assert.equal(getSeason(new Date(2026, 10, 30)), "autumn") // Nov 30
+		assert.equal(getSeason(new Date(2026, 11, 1)), "christmas") // Dec 1
+		assert.equal(getSeason(new Date(2026, 11, 31)), "christmas") // Dec 31
 	})
 })

@@ -81,3 +81,18 @@ export function formatClockTime(
 		minute: "2-digit",
 	})
 }
+
+export type Season = "spring" | "summer" | "autumn" | "winter" | "christmas"
+
+/** Meteorological (not astronomical) seasons, Northern-hemisphere-fixed —
+ * this app has no location data to derive a hemisphere from, and its only
+ * user base so far is Northern-hemisphere. December is carved out of winter
+ * as its own "christmas" season rather than folded in with Jan/Feb. */
+export function getSeason(date: Date): Season {
+	const month = date.getMonth()
+	if (month === 11) return "christmas"
+	if (month <= 1) return "winter"
+	if (month <= 4) return "spring"
+	if (month <= 7) return "summer"
+	return "autumn"
+}

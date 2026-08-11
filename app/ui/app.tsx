@@ -1,7 +1,12 @@
 import { nanoid } from "nanoid"
 import { clientEntry, type Handle, on, type RemixNode } from "remix/ui"
 
-import { formatClockTime, formatWeekdayName } from "../utils/date-format.ts"
+import {
+	formatClockTime,
+	formatWeekdayName,
+	getSeason,
+	type Season,
+} from "../utils/date-format.ts"
 import {
 	buildExampleData,
 	type Example,
@@ -25,6 +30,7 @@ import {
 	applyBlockEdits,
 	type Block,
 	bookDay,
+	clearBookingUndo,
 	createTrackingData,
 	type DateFormat,
 	formatDuration,
@@ -34,6 +40,7 @@ import {
 	stopBlock,
 	summarize,
 	type TrackingData,
+	unbookDay,
 } from "../utils/time-tracking.ts"
 import {
 	decryptTrackingData,
@@ -143,7 +150,7 @@ function buildExampleView(example: Example): View {
 // immediately navigates away (to /d/:id or back to the home view) before
 // any sync status could ever be seen on the button, so they keep their
 // full-page loading spinner instead.
-type ActionName = "toggle" | "saveBlocks" | "book"
+type ActionName = "toggle" | "saveBlocks" | "book" | "unbook"
 type ActionStatus = "idle" | "busy" | "synced" | "error"
 
 function actionStatusText(status: ActionStatus, t: Translator): string | null {
@@ -246,6 +253,327 @@ function ActionButtonBody({
 			{label}
 			{statusText && <span class="sr-only"> — {statusText}</span>}
 		</>
+	)
+}
+
+/** The "done for today" landing's icon, one of five hand-picked scenes keyed
+ * to `getSeason` — swapped for variety across the year rather than reusing
+ * one moon glyph in every season. */
+function FeierabendIcon({ season }: { season: Season }): RemixNode {
+	if (season === "spring") {
+		return (
+			<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+				<path
+					d="M17 56V38"
+					class="time-landing__stem"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
+				<path
+					d="M17 48q-6-2-6-8q6 0 6 6"
+					class="time-landing__stem"
+					fill="currentColor"
+				/>
+				<path
+					d="M11 34c0-4 2-7 6-9c4 2 6 5 6 9c0 3-2.6 5-6 5s-6-2-6-5Z"
+					class="time-landing__tulip-pink"
+					fill="currentColor"
+				/>
+				<path
+					d="M32 56V30"
+					class="time-landing__stem"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
+				<path
+					d="M32 42q7-2 7-9q-7 0-7 7"
+					class="time-landing__stem"
+					fill="currentColor"
+				/>
+				<path
+					d="M25 26c0-4.5 2.5-8 7-10c4.5 2 7 5.5 7 10c0 3.3-3.1 5.5-7 5.5s-7-2.2-7-5.5Z"
+					class="time-landing__tulip-purple"
+					fill="currentColor"
+				/>
+				<path
+					d="M47 56V40"
+					class="time-landing__stem"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
+				<path
+					d="M47 50q6-2 6-7q-6 0-6 5"
+					class="time-landing__stem"
+					fill="currentColor"
+				/>
+				<path
+					d="M41.5 36c0-4 2.3-6.8 5.5-8.5c3.2 1.7 5.5 4.5 5.5 8.5c0 2.9-2.4 4.8-5.5 4.8s-5.5-1.9-5.5-4.8Z"
+					class="time-landing__tulip-orange"
+					fill="currentColor"
+				/>
+			</svg>
+		)
+	}
+	if (season === "summer") {
+		return (
+			<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+				<path
+					d="M24 32 L32 56 L40 32 Z"
+					class="time-landing__cone"
+					fill="currentColor"
+				/>
+				<path
+					d="M25.5 36l13 0M26.8 41l10.4 0M28 46l7.5 0"
+					class="time-landing__cone-line"
+					stroke="currentColor"
+					stroke-width="1.3"
+					stroke-linecap="round"
+				/>
+				<circle
+					cx="32"
+					cy="26"
+					r="11"
+					class="time-landing__scoop-strawberry"
+					fill="currentColor"
+				/>
+				<circle
+					cx="32"
+					cy="15"
+					r="9"
+					class="time-landing__scoop-vanilla"
+					fill="currentColor"
+				/>
+				<circle
+					cx="32"
+					cy="9"
+					r="2.4"
+					class="time-landing__cherry"
+					fill="currentColor"
+				/>
+				<path
+					d="M32 9 q1 -3 3 -4"
+					class="time-landing__stem"
+					stroke="currentColor"
+					stroke-width="1.3"
+					stroke-linecap="round"
+				/>
+			</svg>
+		)
+	}
+	if (season === "christmas") {
+		return (
+			<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+				<path
+					d="M32 6l3 6-3-1-3 1 3-6Z"
+					class="time-landing__christmas-star"
+					fill="currentColor"
+				/>
+				<path
+					d="M32 16 L24 28 L40 28 Z"
+					class="time-landing__christmas-tree"
+					fill="currentColor"
+				/>
+				<path
+					d="M32 24 L18 38 L46 38 Z"
+					class="time-landing__christmas-tree"
+					fill="currentColor"
+					opacity="0.92"
+				/>
+				<path
+					d="M32 34 L12 50 L52 50 Z"
+					class="time-landing__christmas-tree"
+					fill="currentColor"
+				/>
+				<rect
+					x="28"
+					y="50"
+					width="8"
+					height="7"
+					rx="1"
+					class="time-landing__chair"
+					fill="currentColor"
+				/>
+				<circle
+					cx="26"
+					cy="42"
+					r="2.1"
+					class="time-landing__christmas-ornament-red"
+					fill="currentColor"
+				/>
+				<circle
+					cx="38"
+					cy="44"
+					r="2.1"
+					class="time-landing__christmas-star"
+					fill="currentColor"
+				/>
+				<circle
+					cx="30"
+					cy="33"
+					r="1.9"
+					class="time-landing__christmas-ornament-blue"
+					fill="currentColor"
+				/>
+				<circle
+					cx="35"
+					cy="24"
+					r="1.7"
+					class="time-landing__christmas-ornament-red"
+					fill="currentColor"
+				/>
+				<circle
+					cx="20"
+					cy="46"
+					r="1.9"
+					class="time-landing__christmas-star"
+					fill="currentColor"
+				/>
+				<circle
+					cx="44"
+					cy="47"
+					r="1.9"
+					class="time-landing__christmas-ornament-blue"
+					fill="currentColor"
+				/>
+			</svg>
+		)
+	}
+	if (season === "autumn") {
+		return (
+			<svg
+				viewBox="0 0 64 64"
+				fill="none"
+				aria-hidden="true"
+				class="time-landing__visual--autumn"
+			>
+				<path
+					d="M40 12c8 8 8 20 0 28c-4 4-8 6-8 12c0-6-4-8-8-12c-8-8-8-20 0-28c4-4 6-6 8-8c2 2 4 4 8 8Z"
+					fill="currentColor"
+				/>
+				<path
+					d="M32 20v22M25 27l7 5M39 27l-7 5"
+					stroke="white"
+					stroke-opacity="0.55"
+					stroke-width="1.3"
+					stroke-linecap="round"
+				/>
+				<path
+					d="M32 52v8"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
+				<path
+					d="M14 22q5 4 1 9"
+					stroke="currentColor"
+					stroke-width="1.6"
+					stroke-linecap="round"
+					opacity="0.55"
+				/>
+				<path
+					d="M50 30q-5 4 -1 9"
+					stroke="currentColor"
+					stroke-width="1.6"
+					stroke-linecap="round"
+					opacity="0.55"
+				/>
+			</svg>
+		)
+	}
+	return (
+		<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+			<rect
+				x="42"
+				y="4"
+				width="16"
+				height="16"
+				rx="1.5"
+				class="time-landing__ice"
+				stroke="currentColor"
+				stroke-width="1.6"
+			/>
+			<path
+				d="M50 7v10M45 12h10M46.8 8.8l6.4 6.4M53.2 8.8l-6.4 6.4"
+				class="time-landing__ice"
+				stroke="currentColor"
+				stroke-width="1.1"
+				stroke-linecap="round"
+			/>
+			<rect
+				x="2"
+				y="26"
+				width="26"
+				height="4"
+				rx="1"
+				class="time-landing__chair"
+				fill="currentColor"
+			/>
+			<rect
+				x="4"
+				y="30"
+				width="22"
+				height="24"
+				rx="2"
+				class="time-landing__chair"
+				stroke="currentColor"
+				stroke-width="2"
+			/>
+			<path
+				d="M15 36c-4 4-4 8-1 10-1-3 1-4 1-4s0 2 2 3c-1-2 0-4 1-5 1 2 3 3 2 5 2-1 3-3 2-5 3 2 3 6 0 9-4 2-8 0-8-4 0-3 1-6 1-9Z"
+				class="time-landing__fire"
+				fill="currentColor"
+			/>
+			<rect
+				x="34"
+				y="46"
+				width="26"
+				height="10"
+				rx="3"
+				class="time-landing__chair"
+				stroke="currentColor"
+				stroke-width="2"
+			/>
+			<rect
+				x="38"
+				y="32"
+				width="18"
+				height="18"
+				rx="4"
+				class="time-landing__chair"
+				stroke="currentColor"
+				stroke-width="2"
+			/>
+			<rect
+				x="32"
+				y="40"
+				width="7"
+				height="13"
+				rx="2.5"
+				class="time-landing__chair"
+				stroke="currentColor"
+				stroke-width="2"
+			/>
+			<rect
+				x="57"
+				y="40"
+				width="7"
+				height="13"
+				rx="2.5"
+				class="time-landing__chair"
+				stroke="currentColor"
+				stroke-width="2"
+			/>
+			<path
+				d="M37 56v4M57 56v4"
+				class="time-landing__chair"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+			/>
+		</svg>
 	)
 }
 
@@ -603,6 +931,8 @@ export const App = clientEntry(
 		}
 
 		async function handleStart(data: TrackingData) {
+			const cleared = clearBookingUndo(data)
+			data.bookings = cleared.bookings
 			data.blocks = startBlock(data.blocks, Math.floor(Date.now() / 1000))
 			await saveTrackingData(data)
 			beginAction("toggle")
@@ -639,6 +969,16 @@ export const App = clientEntry(
 			if (sessionKey) void syncEngine.sync(data, sessionKey)
 		}
 
+		async function handleUnbookDay(data: TrackingData) {
+			const unbooked = unbookDay(data)
+			data.blocks = unbooked.blocks
+			data.bookings = unbooked.bookings
+			await saveTrackingData(data)
+			beginAction("unbook")
+			handle.update()
+			if (sessionKey) void syncEngine.sync(data, sessionKey)
+		}
+
 		// Example handlers mirror the real ones above but stay in-memory only —
 		// no saveTrackingData, no syncToServer — since example data is strictly
 		// throwaway (see app/utils/examples.ts).
@@ -668,6 +1008,13 @@ export const App = clientEntry(
 			const booked = bookDay(data, bookingSec, Math.floor(now.getTime() / 1000))
 			data.blocks = booked.blocks
 			data.bookings = booked.bookings
+			handle.update()
+		}
+
+		function handleExampleUnbookDay(data: TrackingData) {
+			const unbooked = unbookDay(data)
+			data.blocks = unbooked.blocks
+			data.bookings = unbooked.bookings
 			handle.update()
 		}
 
@@ -1106,6 +1453,7 @@ export const App = clientEntry(
 							void handleBlockFormSubmit(data, edits)
 						}
 						onBookDay={(bookingSec) => void handleBookDay(data, bookingSec)}
+						onUndoBooking={() => void handleUnbookDay(data)}
 						t={t}
 						actionStatus={actionStatus}
 						banner={
@@ -1137,6 +1485,7 @@ export const App = clientEntry(
 					onBookDay={(bookingSec) =>
 						handleExampleBookDay(data, bookingSec, now)
 					}
+					onUndoBooking={() => handleExampleUnbookDay(data)}
 					t={t}
 					banner={
 						<p class="time-banner" role="status">
@@ -1163,6 +1512,7 @@ type TrackingScreenProps = {
 		edits: Array<{ start: number | null; end: number | null }>,
 	) => void
 	onBookDay: (bookingSec: number) => void
+	onUndoBooking: () => void
 	t: Translator
 	banner?: RemixNode
 	/** Omitted for example views, which never sync — every button's status
@@ -1175,11 +1525,20 @@ type TrackingScreenProps = {
 }
 
 function TrackingScreen(handle: Handle<TrackingScreenProps>) {
-	// Once dismissed (via the landing screen's Back/Start work button), stays
+	// Once dismissed (via the landing screen's Start work button), stays
 	// dismissed for the rest of this component's lifetime — otherwise a quick
 	// Stop right after Start (discarded as too short, requirement #10) would
-	// re-show the landing screen the instant workedSec drops back to 0.
-	let dismissed = false
+	// re-show the greeting landing the instant workedSec drops back to 0.
+	let notStartedDismissed = false
+	// The `t` of the isDoneForToday booking whose landing was last dismissed
+	// *without* undoing it (no undo snapshot left to offer) — unlike
+	// `notStartedDismissed` this can't be a single sticky flag: every new
+	// booking this session deserves its own fresh landing (summary + Back),
+	// keyed by that booking's own timestamp rather than "ever dismissed one
+	// before." Undoing a booking removes it from the ledger outright, so
+	// this never needs setting for that path — isDoneForToday just goes
+	// false on its own.
+	let dismissedDoneBookingAt: number | null = null
 
 	return () => {
 		const {
@@ -1189,6 +1548,7 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 			onStop,
 			onBlockFormSubmit,
 			onBookDay,
+			onUndoBooking,
 			t,
 			banner,
 			actionStatus = () => "idle",
@@ -1317,7 +1677,18 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 			!summary.isDoneForToday &&
 			!summary.isRunning &&
 			summary.workedSec === 0
-		if (!dismissed && (summary.isDoneForToday || notStartedYet)) {
+		const lastBooking = data.bookings.at(-1)
+		// Only the booking that produced *this* landing still carries its
+		// undo snapshot (see `Booking.blocks`/`clearBookingUndo`) — once the
+		// next day's tracking starts, it's gone for good and Back degrades to
+		// its old plain-dismiss behavior below.
+		const canUndoBooking =
+			summary.isDoneForToday && lastBooking?.blocks !== undefined
+		const showDoneLanding =
+			summary.isDoneForToday &&
+			(lastBooking?.t ?? null) !== dismissedDoneBookingAt
+		const showNotStartedLanding = !notStartedDismissed && notStartedYet
+		if (showDoneLanding || showNotStartedLanding) {
 			const isMorning = now.getHours() < 12
 			const greeting = summary.isDoneForToday
 				? t("Done for today — see you tomorrow!")
@@ -1330,20 +1701,7 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 					{banner}
 					<div class="time-landing__visual">
 						{summary.isDoneForToday ? (
-							<svg viewBox="0 0 64 64" aria-hidden="true">
-								<circle cx="32" cy="32" r="20" fill="currentColor" />
-								<circle
-									cx="42"
-									cy="24"
-									r="17"
-									class="time-landing__visual-cutout"
-								/>
-								<path
-									d="M12 16l1.6 3.6L17 21l-3.4 1.4L12 26l-1.6-3.6L7 21l3.4-1.4L12 16Z"
-									fill="currentColor"
-								/>
-								<circle cx="50" cy="46" r="1.6" fill="currentColor" />
-							</svg>
+							FeierabendIcon({ season: getSeason(now) })
 						) : isMorning ? (
 							<svg
 								viewBox="0 0 64 64"
@@ -1424,6 +1782,25 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 					>
 						{greeting}
 					</p>
+					{summary.isDoneForToday && lastBooking && (
+						<div class="time-landing__summary">
+							<p class="time-stat time-stat--secondary">
+								{t("Worked: {duration}", {
+									duration: formatDuration(lastBooking.workedSec),
+								})}
+							</p>
+							<p class="time-stat time-stat--secondary">
+								{t("Booked: {duration}", {
+									duration: formatDuration(lastBooking.bookingSec),
+								})}
+							</p>
+							<p class="time-stat time-stat--secondary">
+								{t("Depot: {duration}", {
+									duration: formatDuration(lastBooking.depotAfterSec),
+								})}
+							</p>
+						</div>
+					)}
 					<button
 						type="button"
 						class={
@@ -1432,9 +1809,21 @@ function TrackingScreen(handle: Handle<TrackingScreenProps>) {
 								: "toggle-button time-landing__action"
 						}
 						aria-live="polite"
+						data-busy={
+							actionStatus(summary.isDoneForToday ? "book" : "toggle") ===
+							"busy"
+						}
 						mix={on("click", () => {
-							if (!summary.isDoneForToday) onStart()
-							dismissed = true
+							if (summary.isDoneForToday) {
+								if (canUndoBooking) {
+									onUndoBooking()
+								} else {
+									dismissedDoneBookingAt = lastBooking?.t ?? null
+								}
+							} else {
+								onStart()
+								notStartedDismissed = true
+							}
 							handle.update()
 						})}
 					>
