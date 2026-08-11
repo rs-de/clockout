@@ -4,6 +4,27 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.1.0] - 2026-08-11
+
+### Added
+
+- The Feierabend ("done for today") landing screen shows a summary of the
+  day it just booked — worked, booked, and the resulting depot balance.
+- Its Back button now undoes that booking — restoring the exact blocks
+  that were folded into it — instead of only dismissing the screen. Undo
+  stays available until the next day's tracking actually starts; after
+  that, Back goes back to a plain dismiss.
+- The landing screen's icon now varies by month: tulips in spring, ice
+  cream in summer, a falling leaf in autumn, a fireplace scene in winter,
+  and a Christmas tree in December.
+
+### Fixed
+
+- The landing screen no longer stops appearing for the rest of a session
+  after its very first dismissal — every new booking gets its own fresh
+  Feierabend screen (and undo opportunity), not just the first one that
+  session.
+
 ## [1.0.0] - 2026-08-10
 
 ### Added
