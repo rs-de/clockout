@@ -9,11 +9,19 @@ const isDevelopment = nodeEnv === "development"
 
 export const appVersion = pkg.version
 
+// Git hash where available (dev); the Docker image has no .git/ (see
+// .dockerignore), so fall back to the package version — deploys only run on
+// `v<version>` tags, so it changes with every release. It must never be a
+// constant across deploys: sw.ts's cache name and the /sw.js?v= registration
+// URL are derived from it.
 function getBuildStamp(): string {
 	try {
-		return execSync("git rev-parse --short HEAD", { encoding: "utf-8" }).trim()
+		return execSync("git rev-parse --short HEAD", {
+			encoding: "utf-8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim()
 	} catch {
-		return "unknown"
+		return pkg.version
 	}
 }
 

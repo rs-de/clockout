@@ -22,9 +22,9 @@
 		"release:major": "pnpm version major && git push && git push --tags"
 	},
 	"engines": {
-		"node": ">=24"
+		"node": ">=26"
 	},
-	"packageManager": "pnpm@10.6.2",
+	"packageManager": "pnpm@10.34.9",
 	"dependencies": {
 		"nanoid": "^6.0.2",
 		"open-props": "^1.7.23",
@@ -33,7 +33,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.9",
 		"@playwright/test": "1.65.1",
-		"@types/node": "26.1.1",
+		"@types/node": "^26.6.11",
 		"fake-indexeddb": "^6.2.8",
 		"lighthouse": "^13.6.0",
 		"typescript": "7.0.2"
