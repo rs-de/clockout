@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid"
 import { clientEntry, type Handle, on, type RemixNode } from "remix/component"
-
+import { routes } from "../routes.ts"
 import {
 	formatClockTime,
 	formatWeekdayName,
@@ -877,14 +877,14 @@ export const App = clientEntry(
 			// and offer to save the password — safe because saveSyncKey()
 			// above already persisted what resolveView() needs to rehydrate
 			// straight into the tracking view on the next load, no re-prompt.
-			window.location.assign(`/d/${data.id}`)
+			window.location.assign(routes.doc.show.href({ id: data.id }))
 		}
 
 		async function handleUnlockSubmit(id: string, unlockPassword: string) {
 			view = { kind: "loading" }
 			handle.update()
 
-			const response = await fetch(`/sync/${encodeURIComponent(id)}`)
+			const response = await fetch(routes.sync.get.href({ id }))
 			if (!response.ok) {
 				view = { kind: "unlock", id, error: t("No data found for this link.") }
 				handle.update()
@@ -1276,7 +1276,10 @@ export const App = clientEntry(
 				return (
 					<div class="form-card">
 						<h1>ClockOut</h1>
-						<a href={`/d/${data.id}`} class="btn btn-primary">
+						<a
+							href={routes.doc.show.href({ id: data.id })}
+							class="btn btn-primary"
+						>
 							{t("Go to your time tracking")}
 						</a>
 						<button
@@ -1493,7 +1496,7 @@ export const App = clientEntry(
 								'Demo: simulating "{name}" — {dateTime}. Nothing here is saved.',
 								{ name: t(example.title), dateTime },
 							)}{" "}
-							<a href="/about">{t("Back to examples")}</a>
+							<a href={routes.about.href()}>{t("Back to examples")}</a>
 						</p>
 					}
 					skipStartLanding={example.skipStartLanding}

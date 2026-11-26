@@ -1,3 +1,4 @@
+import { routes } from "../routes.ts"
 import type { TrackingData } from "./time-tracking.ts"
 import {
 	encryptTrackingData,
@@ -71,7 +72,7 @@ export function createSyncEngine(onUpdate: () => void): SyncEngine {
 
 		try {
 			const doc = await encryptTrackingData(data, syncKey)
-			const response = await fetch(`/sync/${encodeURIComponent(data.id)}`, {
+			const response = await fetch(routes.sync.put.href({ id: data.id }), {
 				method: "PUT",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify(serializeEncryptedDocument(doc)),

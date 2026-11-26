@@ -6,9 +6,12 @@ import controller from "./actions/controller.tsx"
 import docController from "./actions/doc/controller.tsx"
 import syncController from "./actions/sync/controller.tsx"
 import { assetServer } from "./assets.ts"
+import { i18n } from "./middleware/i18n.ts"
 import { routes } from "./routes.ts"
 
-type AppContext = MiddlewareContext<[ReturnType<typeof render>]>
+type AppContext = MiddlewareContext<
+	[ReturnType<typeof i18n>, ReturnType<typeof render>]
+>
 
 declare module "remix/router" {
 	interface RouterTypes {
@@ -19,6 +22,8 @@ declare module "remix/router" {
 export const router = createRouter<AppContext>({
 	middleware: [
 		staticFiles("./public", { index: false }),
+		// Resolves Accept-Language once per request as context.i18n.
+		i18n(),
 		render({ assets: assetServer }),
 	],
 })

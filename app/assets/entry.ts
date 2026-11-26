@@ -5,6 +5,7 @@ import {
 	preloadShim,
 } from "remix/multiple-import-maps-polyfill"
 
+import { routes } from "../routes.ts"
 import { createTranslator, DEFAULT_LANG, type Lang } from "../utils/i18n.ts"
 
 declare const BUILD_STAMP: string
@@ -40,9 +41,10 @@ if ("serviceWorker" in navigator) {
 	// A per-deploy query string forces the browser's own update-check fetch
 	// of /sw.js to be a genuinely new URL each time, instead of one it might
 	// have a stale cached copy of.
-	navigator.serviceWorker.register(`/sw.js?v=${BUILD_STAMP}`, {
-		type: "module",
-	})
+	navigator.serviceWorker.register(
+		routes.sw.href(undefined, { searchParams: { v: BUILD_STAMP } }),
+		{ type: "module" },
+	)
 }
 
 // ── Update / install banners ────────────────────────────────────────────
@@ -119,7 +121,7 @@ let knownVersion: string | null = localStorage.getItem(VERSION_KEY)
 
 async function checkVersion(): Promise<void> {
 	try {
-		const response = await fetch("/api/version")
+		const response = await fetch(routes.version.href())
 		if (!response.ok) return
 		const { version } = (await response.json()) as { version: string }
 		if (knownVersion === null) {

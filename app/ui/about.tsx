@@ -1,5 +1,6 @@
 import type { Handle } from "remix/component"
 
+import { routes } from "../routes.ts"
 import { EXAMPLES } from "../utils/examples.ts"
 import { createTranslator, DEFAULT_LANG, type Lang } from "../utils/i18n.ts"
 
@@ -23,7 +24,9 @@ export function AboutPage(handle: Handle<AboutPageProps>) {
 				<ul class="about-examples">
 					{EXAMPLES.map((example) => (
 						<li key={example.id}>
-							<a href={`/example/${example.id}`}>{t(example.title)}</a>
+							<a href={routes.example.href({ id: example.id })}>
+								{t(example.title)}
+							</a>
 						</li>
 					))}
 				</ul>

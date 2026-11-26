@@ -5,7 +5,7 @@ import { routes } from "../routes.ts"
 import { AboutPage } from "../ui/about.tsx"
 import { App } from "../ui/app.tsx"
 import { Document } from "../ui/document.tsx"
-import { createTranslator, resolveLang } from "../utils/i18n.ts"
+import { manifestResponse } from "./manifest.ts"
 
 export default createController(routes, {
 	actions: {
@@ -16,66 +16,37 @@ export default createController(routes, {
 			)
 		},
 		async sw(context) {
-			const url = new URL("/assets/app/assets/sw.ts", context.request.url)
+			const url = new URL(
+				routes.assets.href({ path: "app/assets/sw.ts" }),
+				context.url,
+			)
 			return (
-				(await fetchAsset(new Request(url.toString()))) ??
+				(await fetchAsset(new Request(url))) ??
 				new Response("Not Found", { status: 404 })
 			)
 		},
 		version() {
 			return Response.json({ version: appVersion })
 		},
-		manifest(context) {
-			const lang = resolveLang(context.request.headers.get("accept-language"))
-			const t = createTranslator(lang)
-			return new Response(
-				JSON.stringify({
-					name: "ClockOut",
-					short_name: "ClockOut",
-					description: t(
-						"Lean, private time tracking that shows when you're done for the day and how much overtime is banked.",
-					),
-					start_url: "/",
-					display: "standalone",
-					background_color: "#eaf4ff",
-					theme_color: "hsl(206, 100%, 50%)",
-					icons: [
-						{
-							src: "/icons/manifest-icon-192.maskable.png",
-							sizes: "192x192",
-							type: "image/png",
-							purpose: "any maskable",
-						},
-						{
-							src: "/icons/manifest-icon-512.maskable.png",
-							sizes: "512x512",
-							type: "image/png",
-							purpose: "any maskable",
-						},
-					],
-				}),
-				{ headers: { "content-type": "application/manifest+json" } },
-			)
+		manifest({ i18n: { t } }) {
+			return manifestResponse(t, routes.home.href())
 		},
-		home(context) {
-			const lang = resolveLang(context.request.headers.get("accept-language"))
-			return context.render(
+		home({ render, i18n: { lang } }) {
+			return render(
 				<Document lang={lang}>
 					<App lang={lang} />
 				</Document>,
 			)
 		},
-		example(context) {
-			const lang = resolveLang(context.request.headers.get("accept-language"))
-			return context.render(
+		example({ render, i18n: { lang } }) {
+			return render(
 				<Document lang={lang}>
 					<App lang={lang} />
 				</Document>,
 			)
 		},
-		about(context) {
-			const lang = resolveLang(context.request.headers.get("accept-language"))
-			return context.render(
+		about({ render, i18n: { lang } }) {
+			return render(
 				<Document title="About — clockout" lang={lang}>
 					<AboutPage lang={lang} />
 				</Document>,
