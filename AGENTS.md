@@ -6,23 +6,29 @@ This app was scaffolded with `remix new`. Use these conventions when continuing 
 
 ```sh
 pnpm install
-pnpm start
+pnpm dev
 pnpm test
 pnpm typecheck
+pnpm check
 ```
 
 ## Building Features
 
-Refer to ./.agents/skills/remix/SKILL.md
+**Important:** This is Remix 3 — NOT React, NOT Remix 2 / React Router.
+
+Refer to ./.agents/skills/remix/SKILL.md, then the docs installed with the pinned
+Remix version (`node_modules/remix/INDEX.md`, `guides/`, `src/*/README.md`).
 
 ## Starter Layout
 
 - `app/actions/controller.tsx` owns the top-level route actions
 - `app/routes.ts` defines the route contract
-- `app/router.ts` wires routes to route handlers
-- `app/middleware/render.tsx` installs the request-scoped renderer used by actions
-- `app/ui/` holds the shared document shell
-- `app/assets.ts` owns the server-side asset pipeline used by the asset route and renderer
+- `app/router.ts` wires middleware (staticFiles, i18n, render) and controllers
+- `app/actions/doc/controller.tsx` and `app/actions/sync/controller.tsx` own the `/d/:id` and `/sync/:id` route maps
+- `app/middleware/i18n.ts` exposes the request's language as `context.i18n`
+- `app/ui/` holds the shared document shell, the App client entry and the About page
+- `app/assets.ts` owns the asset server used by the asset route and `render({ assets })`
+- `app/assets/` holds the browser entry, service worker and CSS
 - `public/` contains static files served from the app root
 
 ## Route Ownership

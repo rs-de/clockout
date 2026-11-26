@@ -22,4 +22,22 @@ pnpm release:patch  # bump/commit/tag/push -> triggers the deploy pipeline
 
 ## Stack
 
+- Remix 3 (`remix@3.3.0`, pinned exactly) — NOT React, NOT Remix 2 / React Router
+- TypeScript 7, Node 26+, pnpm
+- Biome — linting and formatting (see `biome.json`)
+- No build step — the server uses JIT transpilation via `remix/node-tsx`; browser modules are compiled per request by the asset server
+
+See `.agents/skills/remix/SKILL.md` (from the Remix 3.3 starter) for the mental model. The canonical API docs are the ones installed with the pinned version: search `node_modules/remix/INDEX.md`, then `node_modules/remix/guides/` and `node_modules/remix/src/<subpath>/README.md`. Re-copy the skill from `@remix-run/cli`'s `template/.agents/skills/remix/` when upgrading Remix. Run `npx remix doctor` after structural or configuration changes.
+
 ## Layout
+
+- `server.ts` — HTTP server entry point
+- `app/routes.ts` — route contract; build every URL with `routes.*.href()` (browser modules may import it)
+- `app/router.ts` — middleware wiring (staticFiles, i18n, `render({ assets })`) and controllers
+- `app/actions/controller.tsx` — top-level route handlers; `app/actions/doc/` (`/d/:id`), `app/actions/sync/` (`/sync/:id`); `app/actions/manifest.ts` — shared web app manifest
+- `app/middleware/i18n.ts` — per-request `lang`/`t` on `context.i18n`
+- `app/data/sync-store.server.ts` — file-based store for encrypted sync documents
+- `app/ui/` — document shell, App client entry, About page
+- `app/utils/` — shared server/browser logic (time math, crypto, i18n, sync engine)
+- `app/assets.ts` + `app/assets/` — asset server, browser entry (`entry.ts`), service worker (`sw.ts`), CSS
+- `public/` — static files

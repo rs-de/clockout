@@ -12,9 +12,12 @@ crashes that only showed up when the server actually ran.
 
 ## Playwright is a permanent devDependency
 
-Per the global `webapp-paradigms` skill's e2e standard: `playwright` and
-`@playwright/test` are real, permanent devDependencies here — not a
-tool installed and removed per verification pass.
+Per the global `webapp-paradigms` skill's e2e standard: `@playwright/test`
+is a real, permanent devDependency here — not a tool installed and removed
+per verification pass. It is pinned exactly and is the only Playwright
+package: import `chromium`/`webkit` from `@playwright/test` (a separate
+`playwright` dependency at a different version installs two runners and
+makes every e2e run fail with "No tests found").
 
 ```sh
 pnpm test:e2e          # playwright test — runs tests/e2e.spec.ts
@@ -58,9 +61,11 @@ curl -sS -o /dev/null -w "%{http_code}\n" http://localhost:44177/   # expect 200
 tail -f /tmp/clockout-dev.log                                       # watch for crashes
 ```
 
-`watch: false` is set on the asset server even in dev, so restart the
-server after editing any browser-served file (`app/ui/**`, `app/utils/**`,
-`app/assets/**`).
+The asset server watches files in development (`watch: isDevelopment`), so
+browser-served edits (`app/ui/**`, `app/utils/**`, `app/assets/**`) apply
+on reload; the browser entry's import map (`scriptEntry` in
+`app/assets.ts`) is computed once at startup, so restart after changing
+which packages `entry.ts` imports.
 
 Since Playwright is already a project dependency, write a throwaway
 `.mjs` driver script directly against `chromium.launch()` (see
@@ -103,10 +108,11 @@ page.on("pageerror", (err) => console.log(`pageerror: ${err.message}`))
 
 ## Gotchas already hit once — don't reintroduce
 
-- **Asset server `allow` list** (`app/assets.ts`): any directory imported
-  by the browser-loaded `clientEntry` (currently `app/ui/**`,
-  `app/utils/**`) must be in `allow`, or the dev server throws
-  `AssetServerCompilationError: File is not allowed` on every request.
+- **Asset server `allowFiles` list** (`app/assets.ts`): any file or
+  directory imported by browser-loaded code (currently `app/routes.ts`,
+  `app/ui/**`, `app/utils/**`, `app/i18n/**`) must be in `allowFiles`, or
+  the dev server throws `AssetServerCompilationError: File is not allowed`
+  on every request.
 - **No raw `setInterval`/`setTimeout` unguarded in component setup scope.**
   `clientEntry` component setup runs once during SSR too. A bare
   `setInterval(handle.update, ...)` outlives the one-shot SSR render and
