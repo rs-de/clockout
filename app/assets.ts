@@ -24,28 +24,28 @@ export const buildStamp = getBuildStamp()
 export const assetServer = createAssetServer({
 	basePath: "/assets",
 	rootDir,
-	fileMap: {
-		"app/*path": "app/*path",
-		"node_modules/*path": "node_modules/*path",
-	},
-	allow: [
+	mounts: { app: "app", node_modules: "node_modules" },
+	allowFiles: [
+		"app/routes.ts",
 		"app/assets/**",
 		"app/i18n/**",
 		"app/ui/**",
 		"app/utils/**",
 		"node_modules/**",
 	],
-	deny: ["app/**/*.server.*"],
+	denyFiles: ["app/**/*.server.*", "app/**/*.test.*"],
 	// Turning this off entirely (rather than fixing the map response, see
 	// fetchAsset below) looked simpler but broke something else: with
 	// sourceMaps off, the asset server refuses *every* .map request outright
-	// — including for @remix-run/ui's own prebuilt dist files, which ship
+	// — including for remix/component's own prebuilt dist files, which ship
 	// with a real, valid, already-on-disk .map next to each .js and worked
 	// fine before any of this. Turning it back on and fixing the response
 	// instead (see fetchAsset) fixes the app's own maps without breaking
 	// passthrough serving of maps this app doesn't generate at all.
 	sourceMaps: isDevelopment ? "external" : undefined,
 	minify: !isDevelopment,
+	// Oldest browsers the PWA supports; newer syntax is lowered for them.
+	target: { safari: "16", ios: "16", chrome: "109", firefox: "115" },
 	// Off in prod: fingerprinting assumes files on disk won't change (see
 	// README). On in dev, or edits like this one never take effect without
 	// a server restart.
@@ -56,7 +56,17 @@ export const assetServer = createAssetServer({
 			BUILD_STAMP: JSON.stringify(buildStamp),
 		},
 	},
+	onError(error) {
+		console.error("Asset compilation failed", error)
+	},
 })
+
+// Import map, module preloads and URL for the browser entry, rendered by
+// <Document>. Bare specifiers (remix/component, nanoid) stay as authored in
+// served modules and only resolve through this import map.
+export const scriptEntry = await assetServer.getScriptEntry(
+	"app/assets/entry.ts",
+)
 
 /**
  * The style compiler (lightningcss, under the hood) emits a literal

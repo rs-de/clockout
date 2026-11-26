@@ -1,4 +1,9 @@
-import { run } from "remix/ui"
+import { run } from "remix/component"
+import {
+	detectMultipleImportMapSupport,
+	importModule,
+	preloadShim,
+} from "remix/multiple-import-maps-polyfill"
 
 import { createTranslator, DEFAULT_LANG, type Lang } from "../utils/i18n.ts"
 
@@ -10,22 +15,24 @@ const t = createTranslator(
 	(document.documentElement.lang as Lang) || DEFAULT_LANG,
 )
 
+// No resolveFrame override: Remix's default resolver already sends
+// `Accept: text/html` (which sw.ts keys its HTML caching on), encodes form
+// bodies and validates responses. A soft navigation onto a page whose client
+// entry wasn't in the initial import map adds another one at runtime; the
+// polyfill covers browsers without multiple-import-map support.
 run({
 	async loadModule(moduleUrl, exportName) {
-		const mod = await import(moduleUrl)
-		return mod[exportName]
-	},
-	async resolveFrame(src, signal) {
-		const response = await fetch(src, {
-			headers: { Accept: "text/html" },
-			signal,
-		})
-		if (!response.ok) {
-			return `<pre>Frame error: ${response.status} ${response.statusText}</pre>`
+		const mod = await importModule(moduleUrl)
+		const Component = mod[exportName]
+		if (typeof Component !== "function") {
+			throw new Error(`Unknown component: ${moduleUrl}#${exportName}`)
 		}
-
-		if (response.body) return response.body
-		return await response.text()
+		return Component
+	},
+	async processClientEntryPreloads(preloads) {
+		if (await detectMultipleImportMapSupport()) return preloads
+		preloadShim(preloads)
+		return []
 	},
 })
 

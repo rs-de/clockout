@@ -26,17 +26,16 @@
 	},
 	"packageManager": "pnpm@10.6.2",
 	"dependencies": {
-		"nanoid": "^6.0.0",
+		"nanoid": "^6.0.2",
 		"open-props": "^1.7.23",
-		"remix": "^3.0.0-beta.5"
+		"remix": "3.3.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.5.3",
-		"@playwright/test": "^1.61.1",
+		"@biomejs/biome": "^2.6.9",
+		"@playwright/test": "1.65.1",
 		"@types/node": "26.1.1",
-		"fake-indexeddb": "^6.2.5",
-		"lighthouse": "^13.4.0",
-		"playwright": "^1.61.1",
+		"fake-indexeddb": "^6.2.8",
+		"lighthouse": "^13.6.0",
 		"typescript": "7.0.2"
 	}
 }

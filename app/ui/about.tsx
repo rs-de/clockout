@@ -1,4 +1,4 @@
-import type { Handle } from "remix/ui"
+import type { Handle } from "remix/component"
 
 import { EXAMPLES } from "../utils/examples.ts"
 import { createTranslator, DEFAULT_LANG, type Lang } from "../utils/i18n.ts"

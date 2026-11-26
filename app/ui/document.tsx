@@ -1,5 +1,7 @@
-import type { Handle, RemixNode } from "remix/ui"
+import type { Handle, RemixNode } from "remix/component"
+import { ImportMap } from "remix/component/server"
 
+import { scriptEntry } from "../assets.ts"
 import { routes } from "../routes.ts"
 import { createTranslator, DEFAULT_LANG, type Lang } from "../utils/i18n.ts"
 import { Footer } from "./footer.tsx"
@@ -103,6 +105,12 @@ export function Document(handle: Handle<DocumentProps>) {
 						href={routes.assets.href({ path: "app/assets/app.css" })}
 					/>
 					<title>{title}</title>
+					{/* Client entries rendered into the page (App) merge their own
+					mappings into this one map — see render({ assets }) in router.ts. */}
+					<ImportMap value={scriptEntry.importMap} />
+					{scriptEntry.preloads.map((href) => (
+						<link rel="modulepreload" href={href} />
+					))}
 					{head}
 				</head>
 				<body>
@@ -111,10 +119,7 @@ export function Document(handle: Handle<DocumentProps>) {
 						<main class="app-main">{children}</main>
 						<Footer t={t} />
 					</div>
-					<script
-						type="module"
-						src={routes.assets.href({ path: "app/assets/entry.ts" })}
-					></script>
+					<script type="module" src={scriptEntry.href}></script>
 				</body>
 			</html>
 		)

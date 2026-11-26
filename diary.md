@@ -221,3 +221,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 72. Feierabend icon varies by season/month (tulips/ice cream/leaf/fireplace/tree)
     `(add getSeason to date-format.ts, incl. a December-only "christmas"; FeierabendIcon in app.tsx; app.css)`
+
+73. Upgrade remix beta.5 → 3.3.0: remix/component, render({ assets }), ImportMap
+    `(edit imports+assets.ts+entry.ts+document.tsx+router.ts; rm render.tsx)`

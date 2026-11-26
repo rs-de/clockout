@@ -1,5 +1,5 @@
 import { nanoid } from "nanoid"
-import { clientEntry, type Handle, on, type RemixNode } from "remix/ui"
+import { clientEntry, type Handle, on, type RemixNode } from "remix/component"
 
 import {
 	formatClockTime,
