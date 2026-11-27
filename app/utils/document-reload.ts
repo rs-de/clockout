@@ -21,3 +21,13 @@ export function reloadDocument(): void {
 	if (window.navigation) window.navigation.reload({ info: DOCUMENT_RELOAD })
 	else window.location.reload()
 }
+
+/** Whether the focused field holds text the user typed but hasn't saved. */
+export function hasUnsavedInput(): boolean {
+	const active = document.activeElement
+	return (
+		(active instanceof HTMLInputElement ||
+			active instanceof HTMLTextAreaElement) &&
+		active.value !== active.defaultValue
+	)
+}

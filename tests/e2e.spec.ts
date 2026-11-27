@@ -805,18 +805,22 @@ test("a new version applies silently when the user comes back, with no banner", 
 	await expect(page.getByRole("status")).toHaveCount(0)
 })
 
-test("a pending update waits while a field is being edited", async ({
+test("a pending update waits while a field holds unsaved text", async ({
 	page,
 }) => {
 	await page.goto("/")
 	await markPage(page)
 	await announceUpdate(page)
-	await page.getByLabel("Password", { exact: true }).focus()
+	await page.getByLabel("Password", { exact: true }).fill("half typed")
 	await returnToTab(page)
 	await page.waitForTimeout(300)
 	expect(await isUnreloaded(page)).toBe(true)
+	await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+		"half typed",
+	)
 
-	await page.getByLabel("Password", { exact: true }).blur()
+	// Focused but empty: nothing to lose, so the update applies.
+	await page.getByLabel("Password", { exact: true }).fill("")
 	const reloaded = page.waitForEvent("load")
 	await returnToTab(page)
 	await reloaded

@@ -7,6 +7,7 @@ import {
 
 import { routes } from "../routes.ts"
 import {
+	hasUnsavedInput,
 	keepDocumentReloads,
 	reloadDocument,
 } from "../utils/document-reload.ts"
@@ -104,7 +105,7 @@ function showBanner(
 // which non-technical users can't judge and which interrupts their work.
 // Data lives in IndexedDB and is saved as it's edited, so a reload loses
 // nothing. It happens only when the user comes back to the app, and never
-// while a field is focused (it stays pending until the next return).
+// while a field holds unsaved text (it stays pending until the next return).
 
 // In-memory only: a fresh script load already runs the new version.
 let updatePending = false
@@ -115,18 +116,9 @@ if ("serviceWorker" in navigator) {
 	})
 }
 
-function isEditing(): boolean {
-	const active = document.activeElement
-	return (
-		active instanceof HTMLInputElement ||
-		active instanceof HTMLTextAreaElement ||
-		active instanceof HTMLSelectElement
-	)
-}
-
 document.addEventListener("visibilitychange", () => {
 	if (document.visibilityState !== "visible") return
-	if (updatePending && !isEditing()) {
+	if (updatePending && !hasUnsavedInput()) {
 		updatePending = false
 		// Tells the active worker this one navigation must skip its
 		// stale-while-revalidate cache — see sw.ts's forceFreshUrls.
