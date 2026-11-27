@@ -24,9 +24,10 @@ pnpm test:e2e          # playwright test — runs tests/e2e.spec.ts
 pnpm test              # test:unit && test:e2e
 ```
 
-`playwright.config.ts` auto-starts the app itself (`webServer` block on
-`http://localhost:44100`, reusing an already-running `pnpm dev` locally),
-so no manual server launch is needed before running these.
+`playwright.config.ts` always starts its own server (`webServer` block on
+`http://localhost:44201`, sync data in `tmp/e2e-sync`, never reusing a
+running `pnpm dev` on 44200), so no manual server launch is needed — and the
+suite fails loudly if 44201 is already taken.
 
 **When a feature changes browser-visible behavior, extend
 `tests/e2e.spec.ts`** — don't add a new spec file per feature; grow the one

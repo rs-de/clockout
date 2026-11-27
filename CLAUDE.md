@@ -10,7 +10,7 @@ This project follows the discuss-then-commit diary loop and `diary.md` conventio
 
 ```sh
 pnpm install        # install dependencies
-pnpm dev            # start dev server
+pnpm dev            # start dev server (port 44200)
 pnpm start          # production server
 pnpm test           # run all tests (unit + e2e)
 pnpm test:unit      # unit tests (Node built-in runner)
@@ -19,6 +19,10 @@ pnpm typecheck      # tsc --noEmit
 pnpm check          # Biome lint + format (auto-fix)
 pnpm release:patch  # bump/commit/tag/push -> triggers the deploy pipeline
 ```
+
+## Ports
+
+Each rushsoft app owns a block of ports so dev servers, tests and agents running in parallel never hit another app's server: clockout uses 44200 (dev), 44201 (e2e), 44202 (Lighthouse server), 44203 (Lighthouse Chrome debugging); shopping-list2 uses 441xx. Tests always start their own server (`reuseExistingServer: false`). When an ad-hoc server is needed, pick a free port outside these blocks and stop only processes you started — never `kill` whatever listens on a port.
 
 ## Stack
 

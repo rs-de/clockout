@@ -2,8 +2,12 @@ import { spawn } from "node:child_process"
 import { chromium } from "@playwright/test"
 import lighthouse from "lighthouse"
 
-const PORT = 9_222
-const BASE_URL = process.argv[2] ?? "http://localhost:44100"
+// Dedicated ports, never shared with `pnpm dev` (44200) or e2e (44201): with
+// no URL argument, the audit always starts its own production server rather
+// than auditing whatever happens to be listening.
+const SERVER_PORT = 44_202
+const DEBUG_PORT = 44_203
+const BASE_URL = process.argv[2] ?? `http://localhost:${SERVER_PORT}`
 
 // One representative URL per distinct screen — the example route stands in
 // for the tracking screen, which can't be reached fresh without local state.
@@ -47,25 +51,33 @@ async function waitForServer(ms = 10_000): Promise<void> {
 
 let serverProcess: ReturnType<typeof spawn> | null = null
 
-if (!(await isServerUp())) {
+if (!process.argv[2]) {
+	if (await isServerUp()) {
+		throw new Error(`Port ${SERVER_PORT} is already in use`)
+	}
 	serverProcess = spawn("node", ["--import", "remix/node-tsx", "server.ts"], {
 		stdio: "ignore",
-		env: { ...process.env, NODE_ENV: "production" },
+		env: {
+			...process.env,
+			NODE_ENV: "production",
+			PORT: String(SERVER_PORT),
+			CLOCKOUT_DATA_DIR: "./tmp/lighthouse-sync",
+		},
 	})
-	await waitForServer()
 }
 
-const browser = await chromium.launch({
-	args: [`--remote-debugging-port=${PORT}`, "--headless=new"],
-})
-
 let anyFailed = false
+let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
 
 try {
+	if (serverProcess) await waitForServer()
+	browser = await chromium.launch({
+		args: [`--remote-debugging-port=${DEBUG_PORT}`, "--headless=new"],
+	})
 	for (const page of PAGES) {
 		const url = `${BASE_URL}${page.path}`
 		const result = await lighthouse(url, {
-			port: PORT,
+			port: DEBUG_PORT,
 			output: "json",
 			logLevel: "error",
 			onlyCategories: [...CATEGORIES],
@@ -114,7 +126,7 @@ try {
 		}
 	}
 } finally {
-	await browser.close()
+	await browser?.close()
 	serverProcess?.kill()
 }
 

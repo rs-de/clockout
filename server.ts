@@ -3,7 +3,7 @@ import { createRequestListener } from "remix/node-fetch-server"
 
 import { router } from "./app/router.ts"
 
-const port = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 44100
+const port = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 44200
 
 const server = http.createServer(
 	createRequestListener(async (request) => {
@@ -17,6 +17,14 @@ const server = http.createServer(
 		}
 	}),
 )
+
+// No auto-kill of whatever holds the port (it may be another app's server):
+// fail loudly instead.
+server.on("error", (error: NodeJS.ErrnoException) => {
+	if (error.code !== "EADDRINUSE") throw error
+	console.error(`Port ${port} is already in use; stop that server or set PORT.`)
+	process.exit(1)
+})
 
 server.listen(port, () => {
 	console.log(`Server listening on http://localhost:${port}`)
