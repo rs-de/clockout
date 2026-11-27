@@ -4,6 +4,25 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.2.0] - 2026-11-27
+
+### Changed
+
+- Faster first load: the page now loads one stylesheet instead of six.
+- Upgraded to Remix 3.3 and Node 26; the production image is smaller and
+  no longer ships build tools or package managers.
+
+### Fixed
+
+- App updates now reliably replace the previous version's offline cache.
+  Every release used the same cache name before, so old pages and files
+  could linger after an update.
+
+### Security
+
+- Pages are served with a Content-Security-Policy and the usual security
+  headers (no framing, no MIME sniffing, a strict referrer policy).
+
 ## [1.1.0] - 2026-08-11
 
 ### Added
