@@ -8,6 +8,8 @@ follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 
 ### Changed
 
+- No more "New version available" banner: updates are applied quietly the
+  next time you come back to the app, never while you're typing.
 - Faster first load: the page now loads one stylesheet instead of six.
 - Upgraded to Remix 3.3 and Node 26; the production image is smaller and
   no longer ships build tools or package managers.

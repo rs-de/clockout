@@ -6,6 +6,7 @@ import {
 	getSeason,
 	type Season,
 } from "../utils/date-format.ts"
+import { reloadDocument } from "../utils/document-reload.ts"
 import {
 	buildExampleData,
 	type Example,
@@ -912,7 +913,7 @@ export const App = clientEntry(
 			// here too since saveSyncKey() already persisted what resolveView()
 			// needs to rehydrate straight back into the tracking view.
 			await storePasswordCredential(id, unlockPassword)
-			window.location.reload()
+			reloadDocument()
 		}
 
 		async function handleSettingsSubmit(

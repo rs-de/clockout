@@ -6,6 +6,10 @@ import {
 } from "remix/multiple-import-maps-polyfill"
 
 import { routes } from "../routes.ts"
+import {
+	keepDocumentReloads,
+	reloadDocument,
+} from "../utils/document-reload.ts"
 import { createTranslator, DEFAULT_LANG, type Lang } from "../utils/i18n.ts"
 
 declare const BUILD_STAMP: string
@@ -15,6 +19,10 @@ declare const BUILD_STAMP: string
 const t = createTranslator(
 	(document.documentElement.lang as Lang) || DEFAULT_LANG,
 )
+
+// Before run(): Remix's navigate listener must not see the reloads that
+// have to be real document loads (see utils/document-reload.ts).
+keepDocumentReloads()
 
 // No resolveFrame override: Remix's default resolver already sends
 // `Accept: text/html` (which sw.ts keys its HTML caching on), encodes form
@@ -47,10 +55,9 @@ if ("serviceWorker" in navigator) {
 	)
 }
 
-// ── Update / install banners ────────────────────────────────────────────
-// Both features share one small fixed-position stack instead of a full
-// toast/queue component — each is at most one notice at a time, and this
-// keeps them from visually overlapping if they ever did coincide.
+// ── Install banner ──────────────────────────────────────────────────────
+// A small fixed-position stack instead of a full toast/queue component —
+// there is at most one notice at a time.
 
 function bannerStack(): HTMLElement {
 	let stack = document.getElementById("co-banners")
@@ -92,53 +99,54 @@ function showBanner(
 	if (options?.durationMs) setTimeout(() => el.remove(), options.durationMs)
 }
 
-function showUpdateBanner(): void {
-	showBanner("co-update-banner", t("New version available"), {
-		actionLabel: t("Refresh"),
-		onAction: () => {
-			// Tells the active worker this one navigation must skip its
-			// stale-while-revalidate cache — see sw.ts's forceFreshUrls.
-			navigator.serviceWorker?.controller?.postMessage({
-				type: "CO_FORCE_FRESH",
-				url: window.location.href,
-			})
-			window.location.assign(window.location.href)
-		},
-	})
-}
+// ── Updates ─────────────────────────────────────────────────────────────
+// A new version is applied invisibly — no "new version available" prompt,
+// which non-technical users can't judge and which interrupts their work.
+// Data lives in IndexedDB and is saved as it's edited, so a reload loses
+// nothing. It happens only when the user comes back to the app, and never
+// while a field is focused (it stays pending until the next return).
+
+// In-memory only: a fresh script load already runs the new version.
+let updatePending = false
 
 if ("serviceWorker" in navigator) {
 	navigator.serviceWorker.addEventListener("message", (event) => {
-		if (event.data?.type === "SW_UPDATED") showUpdateBanner()
+		if (event.data?.type === "SW_UPDATED") updatePending = true
 	})
 }
 
-// Fallback for the rare tab that never gets the SW message above — e.g. it
-// was already open before the new worker activated. Same banner, driven by
-// polling the server's own version instead.
-const VERSION_KEY = "co-version"
-let knownVersion: string | null = localStorage.getItem(VERSION_KEY)
-
-async function checkVersion(): Promise<void> {
-	try {
-		const response = await fetch(routes.version.href())
-		if (!response.ok) return
-		const { version } = (await response.json()) as { version: string }
-		if (knownVersion === null) {
-			knownVersion = version
-			localStorage.setItem(VERSION_KEY, version)
-		} else if (knownVersion !== version) {
-			localStorage.setItem(VERSION_KEY, version)
-			showUpdateBanner()
-		}
-	} catch {
-		// Offline — the next visibilitychange check tries again.
-	}
+function isEditing(): boolean {
+	const active = document.activeElement
+	return (
+		active instanceof HTMLInputElement ||
+		active instanceof HTMLTextAreaElement ||
+		active instanceof HTMLSelectElement
+	)
 }
 
-void checkVersion()
 document.addEventListener("visibilitychange", () => {
-	if (document.visibilityState === "visible") void checkVersion()
+	if (document.visibilityState !== "visible") return
+	if (updatePending && !isEditing()) {
+		updatePending = false
+		// Tells the active worker this one navigation must skip its
+		// stale-while-revalidate cache — see sw.ts's forceFreshUrls.
+		navigator.serviceWorker?.controller?.postMessage({
+			type: "CO_FORCE_FRESH",
+			url: window.location.href,
+		})
+		reloadDocument()
+		return
+	}
+	// An installed app can stay open for days without a navigation, which
+	// is when browsers check for a new service worker on their own. Ask on
+	// every return instead; a new one activates and posts SW_UPDATED, which
+	// is applied on the next return.
+	void navigator.serviceWorker
+		?.getRegistration()
+		.then((registration) => registration?.update())
+		.catch(() => {
+			// Offline — the next return tries again.
+		})
 })
 
 // ── Add to Home Screen hint ─────────────────────────────────────────────

@@ -52,7 +52,7 @@ pnpm check          # Biome lint + format + i18n check (auto-fix)
 - `app/i18n/` — generated German dictionary (`pnpm i18n:sync`/`i18n:check`
   keep it honest against `t()` call sites).
 - `app/assets.ts` / `app/assets/` — asset pipeline, client entry (SW
-  registration, update/install banners), service worker.
+  registration, silent update on return, install banner), service worker.
 
 ## Deploy
 

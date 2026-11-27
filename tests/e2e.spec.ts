@@ -638,10 +638,15 @@ test("clearing local storage requires re-entering the password to unlock", async
 	// The correct password re-derives the same sync key from the doc's salt
 	// and decrypts the server copy back into the tracking view.
 	await page.getByLabel("Password").fill("correct horse battery")
+	await markPage(page)
 	await page.getByRole("button", { name: "Unlock" }).click()
 	await expect(page).toHaveURL(docUrl)
 	// A fresh mount of the tracking screen lands on the greeting landing
 	// again — dismiss it the same way setUpTracking does.
+	await expect(page.getByRole("button", { name: "Start work" })).toBeVisible()
+	// A real document load, not Remix's in-place reload: browsers only offer
+	// to save the password after one (see utils/document-reload.ts).
+	expect(await isUnreloaded(page)).toBe(false)
 	await page.getByRole("button", { name: "Start work" }).click()
 	await expect(page.locator(".toggle-button")).toBeVisible()
 })
@@ -753,4 +758,67 @@ test("static files carry the security headers too", async ({ request }) => {
 	expect(res.status()).toBe(200)
 	expect(res.headers()["x-content-type-options"]).toBe("nosniff")
 	expect(res.headers()["x-frame-options"]).toBe("DENY")
+})
+
+// Simulates what a deploy looks like from an open tab: the new service
+// worker posts SW_UPDATED, later the user switches away and comes back.
+async function announceUpdate(page: Page) {
+	await page.evaluate(() =>
+		navigator.serviceWorker.dispatchEvent(
+			new MessageEvent("message", { data: { type: "SW_UPDATED" } }),
+		),
+	)
+}
+
+async function returnToTab(page: Page) {
+	await page.evaluate(() => {
+		Object.defineProperty(document, "visibilityState", {
+			configurable: true,
+			get: () => "visible",
+		})
+		document.dispatchEvent(new Event("visibilitychange"))
+	})
+}
+
+async function markPage(page: Page) {
+	await page.evaluate(() => {
+		;(window as { unreloaded?: boolean }).unreloaded = true
+	})
+}
+
+const isUnreloaded = (page: Page) =>
+	page.evaluate(() => (window as { unreloaded?: boolean }).unreloaded === true)
+
+test("a new version applies silently when the user comes back, with no banner", async ({
+	page,
+}) => {
+	await page.goto("/about")
+	await markPage(page)
+	await announceUpdate(page)
+	await expect(page.getByRole("status")).toHaveCount(0)
+	expect(await isUnreloaded(page)).toBe(true)
+
+	const reloaded = page.waitForEvent("load")
+	await returnToTab(page)
+	await reloaded
+	expect(await isUnreloaded(page)).toBe(false)
+	await expect(page.getByRole("status")).toHaveCount(0)
+})
+
+test("a pending update waits while a field is being edited", async ({
+	page,
+}) => {
+	await page.goto("/")
+	await markPage(page)
+	await announceUpdate(page)
+	await page.getByLabel("Password", { exact: true }).focus()
+	await returnToTab(page)
+	await page.waitForTimeout(300)
+	expect(await isUnreloaded(page)).toBe(true)
+
+	await page.getByLabel("Password", { exact: true }).blur()
+	const reloaded = page.waitForEvent("load")
+	await returnToTab(page)
+	await reloaded
+	expect(await isUnreloaded(page)).toBe(false)
 })

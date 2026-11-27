@@ -230,3 +230,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 75. Drop nanoid + open-props: crypto generateId(), 12 Open Props tokens inlined in app.css
     `(add utils/id.ts+test; edit app.tsx+time-tracking.ts+app.css+document.tsx; rm .vscode tsdk.path)`
+
+76. Silent updates: drop the update banner + version polling; reload on return, not while editing
+    `(edit entry.ts; add utils/document-reload.ts — Remix intercepted location.reload(); unlock uses it too)`
