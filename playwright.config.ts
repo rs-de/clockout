@@ -1,5 +1,9 @@
 import { defineConfig } from "@playwright/test"
 
+// Lets context.route() see requests made by the service worker, so tests can
+// stall the network behind the SW's cache (Chromium only).
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1"
+
 // Own port and sync-data dir, never shared with `pnpm dev` (44200): a reused
 // or foreign server on the same port would make the suite test the wrong app.
 const PORT = 44201

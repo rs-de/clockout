@@ -19,16 +19,33 @@ const forceFreshUrls = new Set<string>()
 
 self.addEventListener("install", (event) => {
 	self.skipWaiting()
-	// Each URL is cached individually — unlike cache.addAll(), one slow/failed
-	// fetch (e.g. a cold origin) can't fail the whole install.
+	// Best-effort warm-up: the static pages, and every script/stylesheet of
+	// this release, so a page never has to fetch one of its files on a bad
+	// connection (or from a server that already runs the next release, whose
+	// URLs differ). Each URL is cached individually — unlike cache.addAll(),
+	// one slow/failed fetch (e.g. a cold origin) can't fail the whole install.
 	event.waitUntil(
-		caches
-			.open(CACHE)
-			.then((cache) =>
-				Promise.all(PRECACHE_URLS.map((url) => cache.add(url).catch(() => {}))),
-			),
+		caches.open(CACHE).then(async (cache) => {
+			const assets = IS_DEV ? [] : await fetchPrecacheList()
+			await Promise.all(
+				[...PRECACHE_URLS, ...assets].map((url) =>
+					cache.add(url).catch(() => {}),
+				),
+			)
+		}),
 	)
 })
+
+async function fetchPrecacheList(): Promise<string[]> {
+	try {
+		const response = await fetch("/api/precache")
+		if (!response.ok) return []
+		const { assets } = (await response.json()) as { assets: string[] }
+		return assets
+	} catch {
+		return []
+	}
+}
 
 self.addEventListener("activate", (event) => {
 	event.waitUntil(
@@ -68,7 +85,14 @@ self.addEventListener("fetch", (event) => {
 	// if this listener didn't exist for it.
 	if (url.pathname.endsWith(".map")) return
 
+	// Scripts and stylesheets: fingerprinted in production (a URL never
+	// changes its content) and precached on install, so they never wait for
+	// the network — network-first stalled every module request for as long
+	// as a weak connection hung.
+	const isAppAsset = url.pathname.startsWith("/assets/")
+
 	const isStaticAsset =
+		isAppAsset ||
 		url.pathname.startsWith("/icons/") ||
 		url.pathname === "/logo.svg" ||
 		url.pathname === "/favicon.svg" ||
@@ -106,13 +130,13 @@ async function staleWhileRevalidate(request: Request): Promise<Response> {
 }
 
 async function cacheFirst(request: Request): Promise<Response> {
-	const cached = await caches.match(request)
+	// This release's cache only: an old one may still exist until activation
+	// deletes it, and must never answer for the new release.
+	const cache = await caches.open(CACHE)
+	const cached = await cache.match(request)
 	if (cached) return cached
 	const response = await fetch(request)
-	if (response.ok) {
-		const cache = await caches.open(CACHE)
-		cache.put(request, response.clone())
-	}
+	if (response.ok) cache.put(request, response.clone())
 	return response
 }
 
@@ -120,9 +144,8 @@ async function networkFirst(request: Request): Promise<Response> {
 	const cache = await caches.open(CACHE)
 	try {
 		const response = await fetch(request)
-		// The JS that hydrates the app lives under /assets/ — caching it here
-		// (the only place non-static, non-html GETs get cached) is what keeps
-		// the app usable at all once offline.
+		// In development, scripts and styles come through here too (cached so
+		// offline testing still works); sync GETs (JSON) are never cached.
 		const wantsJson = request.headers
 			.get("accept")
 			?.includes("application/json")

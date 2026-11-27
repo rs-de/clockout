@@ -760,6 +760,72 @@ test("static files carry the security headers too", async ({ request }) => {
 	expect(res.headers()["x-frame-options"]).toBe("DENY")
 })
 
+// Production asset URLs carry a content hash and are immutable; the service
+// worker precaches every one of them on install (GET /api/precache).
+test("scripts and styles are fingerprinted, immutable and precached", async ({
+	page,
+	request,
+}) => {
+	const response = await page.goto("/")
+	const html = (await response?.text()) ?? ""
+	const assetUrls = [...html.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)].map(
+		(m) => m[1],
+	)
+	expect(assetUrls.length).toBeGreaterThan(2)
+	for (const url of assetUrls) expect(url).toMatch(/\.@[\w-]+\.\w+$/)
+
+	const css = await request.get(assetUrls.find((u) => u.endsWith(".css")) ?? "")
+	expect(css.headers()["cache-control"]).toContain("immutable")
+	const sw = await request.get("/sw.js")
+	expect(sw.headers()["cache-control"]).toBe("no-cache")
+
+	const { assets } = (await (await request.get("/api/precache")).json()) as {
+		assets: string[]
+	}
+	for (const url of assetUrls) expect(assets).toContain(url)
+	await page.waitForFunction(async () => {
+		const reg = await navigator.serviceWorker.getRegistration()
+		return reg?.active?.state === "activated"
+	})
+	await expect
+		.poll(async () =>
+			page.evaluate(async (expected) => {
+				const cache = await caches.open((await caches.keys())[0])
+				const cached = new Set(
+					(await cache.keys()).map((r) => new URL(r.url).pathname),
+				)
+				return expected.filter((url) => !cached.has(url))
+			}, assets),
+		)
+		.toEqual([])
+})
+
+// A weak connection: requests hang instead of failing. Scripts and styles
+// must come from the cache without waiting, so tracking stays usable.
+test("the tracking screen opens instantly even when the network hangs", async ({
+	page,
+	context,
+}) => {
+	await setUpTracking(page)
+	await page.waitForFunction(async () => {
+		const reg = await navigator.serviceWorker.getRegistration()
+		return reg?.active?.state === "activated"
+	})
+	await page.reload({ waitUntil: "networkidle" })
+
+	// Every script/stylesheet request — from the page or the service worker —
+	// stalls far longer than the test allows.
+	await context.route("**/assets/**", async (route) => {
+		await new Promise((r) => setTimeout(r, 20_000))
+		await route.continue().catch(() => {})
+	})
+	const started = Date.now()
+	await page.reload({ waitUntil: "load", timeout: 5000 })
+	expect(Date.now() - started).toBeLessThan(2000)
+	await expect(page.locator(".toggle-button")).toBeVisible()
+	await context.unrouteAll({ behavior: "ignoreErrors" })
+})
+
 // Simulates what a deploy looks like from an open tab: the new service
 // worker posts SW_UPDATED, later the user switches away and comes back.
 async function announceUpdate(page: Page) {

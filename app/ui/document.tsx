@@ -1,7 +1,7 @@
 import type { Handle, RemixNode } from "remix/component"
 import { ImportMap } from "remix/component/server"
 
-import { scriptEntry } from "../assets.ts"
+import { scriptEntry, stylesheetHref } from "../assets.ts"
 import { routes } from "../routes.ts"
 import { createTranslator, DEFAULT_LANG, type Lang } from "../utils/i18n.ts"
 import { Footer } from "./footer.tsx"
@@ -78,10 +78,7 @@ export function Document(handle: Handle<DocumentProps>) {
 					{APPLE_SPLASH_SCREENS.map(({ href, media }) => (
 						<link rel="apple-touch-startup-image" href={href} media={media} />
 					))}
-					<link
-						rel="stylesheet"
-						href={routes.assets.href({ path: "app/assets/app.css" })}
-					/>
+					<link rel="stylesheet" href={stylesheetHref} />
 					<title>{title}</title>
 					{/* Client entries rendered into the page (App) merge their own
 					mappings into this one map — see render({ assets }) in router.ts. */}

@@ -233,3 +233,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 76. Silent updates: drop the update banner + version polling; reload on return, not while editing
     `(edit entry.ts; add utils/document-reload.ts — Remix intercepted location.reload(); unlock uses it too)`
+
+77. Fingerprinted assets, precached and cache-first in the SW; e2e runs production
+    `(edit assets.ts+document.tsx+sw.ts+controller.tsx; add /api/precache; e2e Lie-Fi + fingerprint tests)`

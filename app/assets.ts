@@ -4,8 +4,10 @@ import { createAssetServer } from "remix/assets"
 import pkg from "../package.json" with { type: "json" }
 
 const rootDir = process.cwd()
-const nodeEnv = process.env.NODE_ENV ?? "development"
-const isDevelopment = nodeEnv === "development"
+// Only `pnpm dev` sets development; anything else (start, e2e, Lighthouse,
+// Docker) runs the production pipeline — fingerprints, minification and the
+// production service worker.
+const isDevelopment = process.env.NODE_ENV === "development"
 
 export const appVersion = pkg.version
 
@@ -54,13 +56,18 @@ export const assetServer = createAssetServer({
 	minify: !isDevelopment,
 	// Oldest browsers the PWA supports; newer syntax is lowered for them.
 	target: { safari: "16", ios: "16", chrome: "109", firefox: "115" },
-	// Off in prod: fingerprinting assumes files on disk won't change (see
-	// README). On in dev, or edits like this one never take effect without
-	// a server restart.
+	// Production URLs carry a content hash (`entry.@w37eLV.ts`) and are served
+	// `immutable`, which is what lets the service worker serve them cache-first
+	// (sw.ts). Fingerprinting needs files that don't change on disk, so it's
+	// off while watching in development (edits apply without a restart there),
+	// where URLs stay stable.
 	watch: isDevelopment,
+	fingerprint: !isDevelopment,
 	scripts: {
 		define: {
-			"process.env.NODE_ENV": JSON.stringify(nodeEnv),
+			"process.env.NODE_ENV": JSON.stringify(
+				isDevelopment ? "development" : "production",
+			),
 			BUILD_STAMP: JSON.stringify(buildStamp),
 		},
 	},
@@ -70,11 +77,26 @@ export const assetServer = createAssetServer({
 })
 
 // Import map, module preloads and URL for the browser entry, rendered by
-// <Document>. Bare specifiers (e.g. remix/component) stay as authored in
-// served modules and only resolve through this import map.
+// <Document>. Bare and stable specifiers in served modules resolve through
+// this import map (to fingerprinted URLs in production).
 export const scriptEntry = await assetServer.getScriptEntry(
 	"app/assets/entry.ts",
 )
+
+export const stylesheetHref = await assetServer.getHref("app/assets/app.css")
+
+export const serviceWorkerHref = await assetServer.getHref("app/assets/sw.ts")
+
+// Every module and stylesheet the browser can load — the entry, each client
+// entry (add new clientEntry() modules here) and all their imports — for the
+// service worker to cache on install, so a page from this release never has
+// to fetch one of its files from a server that may already run the next
+// release (whose URLs differ).
+export const precacheAssets = await assetServer.getPreloads([
+	"app/assets/entry.ts",
+	"app/assets/app.css",
+	"app/ui/app.tsx",
+])
 
 /**
  * The style compiler (lightningcss, under the hood) emits a literal

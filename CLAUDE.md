@@ -44,4 +44,5 @@ See `.agents/skills/remix/SKILL.md` (from the Remix 3.3 starter) for the mental 
 - `app/ui/` — document shell, App client entry, About page
 - `app/utils/` — shared server/browser logic (time math, crypto, i18n, sync engine)
 - `app/assets.ts` + `app/assets/` — asset server, browser entry (`entry.ts`), service worker (`sw.ts`), CSS
+- Assets: production script/style URLs are content-fingerprinted and `immutable`; the service worker precaches them (`/api/precache`) and serves them cache-first. Reference them only through `assets.ts` (`scriptEntry`, `stylesheetHref`, `getHref`), never as hand-written `/assets/...` paths, and add any new `clientEntry()` module to `precacheAssets`
 - `public/` — static files

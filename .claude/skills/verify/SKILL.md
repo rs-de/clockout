@@ -62,9 +62,12 @@ curl -sS -o /dev/null -w "%{http_code}\n" http://localhost:44177/   # expect 200
 tail -f /tmp/clockout-dev.log                                       # watch for crashes
 ```
 
-The asset server watches files in development (`watch: isDevelopment`), so
-browser-served edits (`app/ui/**`, `app/utils/**`, `app/assets/**`) apply
-on reload; the browser entry's import map (`scriptEntry` in
+Only `pnpm dev` (NODE_ENV=development) runs the development pipeline; the
+e2e server, Lighthouse and Docker run production: fingerprinted asset URLs,
+minification and the production service worker (precache + cache-first
+assets). The asset server watches files in development (`watch:
+isDevelopment`), so browser-served edits (`app/ui/**`, `app/utils/**`,
+`app/assets/**`) apply on reload; the browser entry's import map (`scriptEntry` in
 `app/assets.ts`) is computed once at startup, so restart after changing
 which packages `entry.ts` imports.
 

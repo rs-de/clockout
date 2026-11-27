@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.3.0] - 2026-11-27
+
+### Changed
+
+- The app now opens instantly even with a poor connection: it no longer
+  waits for the network to load its own code and styles.
+
 ## [1.2.0] - 2026-11-27
 
 ### Changed

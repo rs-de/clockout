@@ -1,6 +1,11 @@
 import { createController } from "remix/router"
 
-import { appVersion, fetchAsset } from "../assets.ts"
+import {
+	appVersion,
+	fetchAsset,
+	precacheAssets,
+	serviceWorkerHref,
+} from "../assets.ts"
 import { routes } from "../routes.ts"
 import { AboutPage } from "../ui/about.tsx"
 import { App } from "../ui/app.tsx"
@@ -16,14 +21,19 @@ export default createController(routes, {
 			)
 		},
 		async sw(context) {
-			const url = new URL(
-				routes.assets.href({ path: "app/assets/sw.ts" }),
-				context.url,
+			const response = await fetchAsset(
+				new Request(new URL(serviceWorkerHref, context.url)),
 			)
-			return (
-				(await fetchAsset(new Request(url))) ??
-				new Response("Not Found", { status: 404 })
-			)
+			if (!response) return new Response("Not Found", { status: 404 })
+			// Served under its stable /sw.js name, so the asset server's
+			// `immutable` header for the fingerprinted URL must not carry over:
+			// the browser's update check has to see each new release.
+			const headers = new Headers(response.headers)
+			headers.set("Cache-Control", "no-cache")
+			return new Response(response.body, { status: response.status, headers })
+		},
+		precache() {
+			return Response.json({ assets: precacheAssets })
 		},
 		version() {
 			return Response.json({ version: appVersion })
