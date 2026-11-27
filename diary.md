@@ -227,3 +227,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 74. CSP via csp() (nonce on import maps) + X-Frame-Options/nosniff/Referrer-Policy
     `(edit router.ts+server.ts; e2e: nonce, soft-nav under CSP, static headers)`
+
+75. Drop nanoid + open-props: crypto generateId(), 12 Open Props tokens inlined in app.css
+    `(add utils/id.ts+test; edit app.tsx+time-tracking.ts+app.css+document.tsx; rm .vscode tsdk.path)`

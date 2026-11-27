@@ -5,9 +5,9 @@ import { createController } from "remix/router"
 import { syncStore } from "../../data/sync-store.server.ts"
 import { routes } from "../../routes.ts"
 
-// Matches the nanoid alphabet used for TrackingData ids; also guards against
-// path traversal since ids become filenames in sync-store.server.ts. The
-// default nanoid() is 21 characters — 64 leaves headroom without letting an
+// Matches the alphabet of generateId() (utils/id.ts) used for TrackingData
+// ids; also guards against path traversal since ids become filenames in
+// sync-store.server.ts. generateId() is 21 characters — 64 leaves headroom without letting an
 // arbitrarily long id become a filename (and a disk-fill vector).
 const ID_PATTERN = /^[A-Za-z0-9_-]+$/
 const idSchema = s

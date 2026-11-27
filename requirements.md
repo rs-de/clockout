@@ -3,7 +3,7 @@
 Lean app for time tracking, so you can see how much work is still left today,
 and how your flextime depot is doing.
 
-1. Data is identified by a globally unique id (nanoid).
+1. Data is identified by a globally unique id (21 random URL-safe characters, `utils/id.ts`).
 2. Before data goes to the server it must be encrypted. The key is a password.
 3. We can assume a password manager will be used.
 4. In browser storage the data is decrypted; the password is only needed

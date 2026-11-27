@@ -26,8 +26,6 @@
 	},
 	"packageManager": "pnpm@10.34.9",
 	"dependencies": {
-		"nanoid": "^6.0.2",
-		"open-props": "^1.7.23",
 		"remix": "3.3.0"
 	},
 	"devDependencies": {

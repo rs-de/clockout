@@ -1,4 +1,3 @@
-import { nanoid } from "nanoid"
 import { clientEntry, type Handle, on, type RemixNode } from "remix/component"
 import { routes } from "../routes.ts"
 import {
@@ -19,6 +18,7 @@ import {
 	type Lang,
 	type Translator,
 } from "../utils/i18n.ts"
+import { generateId } from "../utils/id.ts"
 import {
 	loadSyncKey,
 	loadTrackingData,
@@ -807,7 +807,7 @@ export const App = clientEntry(
 				sessionKey = (await loadSyncKey()) ?? null
 			} else {
 				const id = readDocIdFromUrl()
-				view = id ? { kind: "unlock", id } : { kind: "setup", id: nanoid() }
+				view = id ? { kind: "unlock", id } : { kind: "setup", id: generateId() }
 			}
 			handle.update()
 		}

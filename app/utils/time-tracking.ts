@@ -1,4 +1,4 @@
-import { nanoid } from "nanoid"
+import { generateId } from "./id.ts"
 
 /** How dates/times are displayed. Optional so a document persisted before
  * this setting existed just keeps its original "auto" (browser-locale)
@@ -79,7 +79,7 @@ export function createTrackingData(
 		dailyMax: DEFAULT_DAILY_MAX,
 		dateFormat: DEFAULT_DATE_FORMAT,
 	},
-	id: string = nanoid(),
+	id: string = generateId(),
 ): TrackingData {
 	return { id, settings, blocks: [{ start: null, end: null }], bookings: [] }
 }

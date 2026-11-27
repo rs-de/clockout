@@ -70,7 +70,7 @@ export const assetServer = createAssetServer({
 })
 
 // Import map, module preloads and URL for the browser entry, rendered by
-// <Document>. Bare specifiers (remix/component, nanoid) stay as authored in
+// <Document>. Bare specifiers (e.g. remix/component) stay as authored in
 // served modules and only resolve through this import map.
 export const scriptEntry = await assetServer.getScriptEntry(
 	"app/assets/entry.ts",

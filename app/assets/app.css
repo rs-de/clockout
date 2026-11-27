@@ -1,9 +1,22 @@
-/* Open Props token files are linked directly from document.tsx's <head>,
-   not @import'd here — @import forces the browser to fetch and parse this
-   file first before it can even discover them, serializing 5 requests that
-   could otherwise be fetched in parallel from the initial HTML. */
-
 :root {
+	/* The only Open Props (1.7) tokens this app uses, copied with their
+	   original names and values: loading the five token files (228 tokens)
+	   for these 12 cost five extra stylesheet requests and a dependency. */
+	--border-size-1: 1px;
+	--border-size-2: 2px;
+	--duration-quick-1: 80ms;
+	--duration-moderate-1: 180ms;
+	--font-sans:
+		system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans,
+		sans-serif;
+	--font-lineheight-3: 1.5;
+	--font-weight-4: 400;
+	--font-weight-6: 600;
+	--font-weight-7: 700;
+	--layer-5: 5;
+	--layer-important: 2147483647;
+	--size-px-3: 16px;
+
 	--color-bg: #ffffff;
 	--color-text: #111111;
 	--color-start: #1a7f37;
