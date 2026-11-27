@@ -1,3 +1,4 @@
+import { csp } from "remix/middleware/csp"
 import { render } from "remix/middleware/render"
 import { staticFiles } from "remix/middleware/static"
 import { createRouter, type MiddlewareContext } from "remix/router"
@@ -10,7 +11,7 @@ import { i18n } from "./middleware/i18n.ts"
 import { routes } from "./routes.ts"
 
 type AppContext = MiddlewareContext<
-	[ReturnType<typeof i18n>, ReturnType<typeof render>]
+	[ReturnType<typeof csp>, ReturnType<typeof i18n>, ReturnType<typeof render>]
 >
 
 declare module "remix/router" {
@@ -21,6 +22,14 @@ declare module "remix/router" {
 
 export const router = createRouter<AppContext>({
 	middleware: [
+		// render() stamps this request's nonce on the generated <ImportMap>.
+		csp({
+			policy: ({ nonce }) => ({
+				defaultSrc: ["'self'"],
+				scriptSrc: ["'self'", `'nonce-${nonce}'`],
+				frameAncestors: ["'none'"],
+			}),
+		}),
 		staticFiles("./public", { index: false }),
 		// Resolves Accept-Language once per request as context.i18n.
 		i18n(),

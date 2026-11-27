@@ -224,3 +224,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 73. Upgrade remix beta.5 → 3.3.0: remix/component, render({ assets }), ImportMap
     `(edit imports+assets.ts+entry.ts+document.tsx+router.ts; rm render.tsx)`
+
+74. CSP via csp() (nonce on import maps) + X-Frame-Options/nosniff/Referrer-Policy
+    `(edit router.ts+server.ts; e2e: nonce, soft-nav under CSP, static headers)`

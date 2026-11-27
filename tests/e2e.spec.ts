@@ -698,3 +698,59 @@ test("pre-rewrite local data (weekly target + event log, no blocks/bookings) sta
 	await page.getByRole("button", { name: "Start work" }).click()
 	await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
 })
+
+// The inline <script type="importmap"> only runs if its nonce matches the
+// CSP header's — a mismatch silently breaks hydration of every client entry.
+test("CSP header nonce matches the import map's, fresh per request", async ({
+	page,
+}) => {
+	const nonces: string[] = []
+	for (let i = 0; i < 2; i++) {
+		const res = await page.goto("/")
+		const headers = res?.headers() ?? {}
+		const header = headers["content-security-policy"] ?? ""
+		expect(header).toContain("default-src 'self'")
+		expect(header).toContain("frame-ancestors 'none'")
+		expect(headers["x-frame-options"]).toBe("DENY")
+		expect(headers["x-content-type-options"]).toBe("nosniff")
+		expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin")
+		const nonce = /'nonce-([^']+)'/.exec(header)?.[1]
+		expect(nonce).toBeTruthy()
+		// The browser hides nonce attributes from getAttribute(); use .nonce.
+		const mapNonce = await page
+			.locator('script[type="importmap"]')
+			.first()
+			.evaluate((el) => (el as HTMLScriptElement).nonce)
+		expect(mapNonce).toBe(nonce)
+		nonces.push(nonce ?? "")
+	}
+	expect(nonces[0]).not.toBe(nonces[1])
+})
+
+// /about has no client entry; a soft navigation onto an example adds App's
+// import map at runtime, which must also pass the CSP (a violation is a
+// console error, so the page fixture's console guard fails this test).
+test("soft navigation from About onto an example hydrates under the CSP", async ({
+	page,
+}) => {
+	await page.goto("/about")
+	// Survives only a soft navigation; a full page load would reset it.
+	await page.evaluate(() => {
+		;(window as { softNav?: boolean }).softNav = true
+	})
+	await page.locator(".about-examples a").first().click()
+	await expect(page).toHaveURL(/\/example\//)
+	await expect(page.locator(".block-list")).toBeVisible()
+	expect(
+		await page.evaluate(() => (window as { softNav?: boolean }).softNav),
+	).toBe(true)
+})
+
+// csp() only adds its header to HTML documents; the other security headers
+// come from server.ts and apply to every response.
+test("static files carry the security headers too", async ({ request }) => {
+	const res = await request.get("/favicon.svg")
+	expect(res.status()).toBe(200)
+	expect(res.headers()["x-content-type-options"]).toBe("nosniff")
+	expect(res.headers()["x-frame-options"]).toBe("DENY")
+})
