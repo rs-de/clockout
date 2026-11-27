@@ -760,6 +760,22 @@ test("static files carry the security headers too", async ({ request }) => {
 	expect(res.headers()["x-frame-options"]).toBe("DENY")
 })
 
+test("the version in the footer opens the changelog inside the app", async ({
+	page,
+	request,
+}) => {
+	const { version } = (await (await request.get("/api/version")).json()) as {
+		version: string
+	}
+	await page.goto("/about")
+	await page.getByRole("link", { name: `v${version}` }).click()
+	await expect(page).toHaveURL(/\/changelog$/)
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Changelog")
+	await expect(
+		page.getByRole("heading", { level: 2 }).filter({ hasText: version }),
+	).toBeVisible()
+})
+
 // Production asset URLs carry a content hash and are immutable; the service
 // worker precaches every one of them on install (GET /api/precache).
 test("scripts and styles are fingerprinted, immutable and precached", async ({

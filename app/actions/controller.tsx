@@ -1,3 +1,9 @@
+import * as fs from "node:fs/promises"
+import * as path from "node:path"
+import * as url from "node:url"
+
+import { marked } from "marked"
+import { unsafeHTML } from "remix/component"
 import { createController } from "remix/router"
 
 import {
@@ -11,6 +17,11 @@ import { AboutPage } from "../ui/about.tsx"
 import { App } from "../ui/app.tsx"
 import { Document } from "../ui/document.tsx"
 import { manifestResponse } from "./manifest.ts"
+
+const ROOT = path.resolve(
+	path.dirname(url.fileURLToPath(import.meta.url)),
+	"../..",
+)
 
 export default createController(routes, {
 	actions: {
@@ -59,6 +70,20 @@ export default createController(routes, {
 			return render(
 				<Document title="About — clockout" lang={lang}>
 					<AboutPage lang={lang} />
+				</Document>,
+			)
+		},
+		// The repo's own CHANGELOG.md, rendered in the app's layout (and
+		// precached, so it works offline) instead of linking out to GitHub.
+		async changelog({ render, i18n: { lang } }) {
+			const markdown = await fs.readFile(
+				path.join(ROOT, "CHANGELOG.md"),
+				"utf-8",
+			)
+			const html = await marked(markdown)
+			return render(
+				<Document title="Changelog — clockout" lang={lang}>
+					<article class="changelog-page" innerHTML={unsafeHTML(html)} />
 				</Document>,
 			)
 		},

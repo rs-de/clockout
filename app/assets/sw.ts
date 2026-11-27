@@ -8,7 +8,7 @@ declare const process: { env: { NODE_ENV: string } }
 
 const IS_DEV = process.env.NODE_ENV === "development"
 const CACHE = `clockout-v${BUILD_STAMP}`
-const PRECACHE_URLS = ["/", "/about"]
+const PRECACHE_URLS = ["/", "/about", "/changelog"]
 
 // A page that just told the user "a new version is available" and is about
 // to navigate to reload wants that one navigation to actually be fresh —

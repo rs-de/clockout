@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.2.2] - 2026-11-27
+
+### Changed
+
+- The version number in the footer now opens this changelog inside the app
+  (also offline) instead of on GitHub.
+
 ## [1.2.1] - 2026-11-27
 
 ### Changed

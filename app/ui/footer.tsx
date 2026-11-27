@@ -51,14 +51,7 @@ export function Footer(handle: Handle<{ t: Translator }>) {
 							/>
 						</svg>
 					</a>
-					|
-					<a
-						href="https://github.com/rs-de/clockout/blob/main/CHANGELOG.md"
-						target="_blank"
-						rel="noreferrer"
-					>
-						v{pkg.version}
-					</a>
+					|<a href={routes.changelog.href()}>v{pkg.version}</a>
 				</div>
 			</footer>
 		)

@@ -236,3 +236,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 77. Fingerprinted assets, precached and cache-first in the SW; e2e runs production
     `(edit assets.ts+document.tsx+sw.ts+controller.tsx; add /api/precache; e2e Lie-Fi + fingerprint tests)`
+
+78. In-app /changelog (marked, precached) instead of linking to GitHub — same as shopping-list2
+    `(pnpm add marked; edit routes.ts+controller.tsx+footer.tsx+sw.ts+app.css; e2e footer → changelog)`

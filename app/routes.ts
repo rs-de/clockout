@@ -19,6 +19,7 @@ export const routes = route({
 	// Throwaway demo data, seeded client-side only — see app/utils/examples.ts.
 	example: get("/example/:id"),
 	about: get("/about"),
+	changelog: get("/changelog"),
 	sync: route("sync", {
 		get: get(":id"),
 		put: put(":id"),
