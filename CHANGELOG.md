@@ -4,6 +4,26 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.3.0] - 2026-11-29
+
+### Added
+
+- If your data is neither saved nor unlocked for 12 months, the encrypted
+  copy on the server is deleted. The copy in your browser stays, and your
+  next action saves it again.
+
+### Changed
+
+- The server limits how many new documents can be created and how large a
+  document can get (about 19 years of working days). Saving an existing
+  document is never blocked by the first limit.
+- A document is now written to the server completely or not at all, even if
+  the server crashes in the middle.
+
+### Fixed
+
+- The examples show the weekday in the language of the page.
+
 ## [1.2.2] - 2026-11-27
 
 ### Changed
