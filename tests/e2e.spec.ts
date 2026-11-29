@@ -73,6 +73,18 @@ test("home page loads the setup form", async ({ page }) => {
 	).toBeVisible()
 })
 
+test("no page scrolls sideways on a small phone", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 })
+	const paths = ["/", "/about", "/changelog", "/example/lunch-break"]
+	for (const path of paths) {
+		await page.goto(path, { waitUntil: "networkidle" })
+		const width = await page.evaluate(
+			() => document.documentElement.scrollWidth,
+		)
+		expect(width, path).toBeLessThanOrEqual(320)
+	}
+})
+
 test("a fresh day shows a greeting landing screen instead of jumping straight to tracking", async ({
 	page,
 }) => {
