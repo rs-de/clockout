@@ -1,7 +1,19 @@
 import * as http from "node:http"
 import { createRequestListener } from "remix/node-fetch-server"
 
+import { syncStore } from "./app/data/sync-store.server.ts"
 import { router } from "./app/router.ts"
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const STALE_AFTER_DAYS = 365
+const CLEANUP_DELAY_MS = Number(process.env.CLEANUP_DELAY_MS ?? 2 * 60 * 1000)
+
+async function removeStaleDocuments() {
+	const removed = await syncStore.removeStale(
+		new Date(Date.now() - STALE_AFTER_DAYS * DAY_MS),
+	)
+	if (removed > 0) console.log(`Cleanup: removed ${removed} stale document(s)`)
+}
 
 const port = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 44200
 
@@ -46,6 +58,14 @@ server.on("error", (error: NodeJS.ErrnoException) => {
 
 server.listen(port, () => {
 	console.log(`Server listening on http://localhost:${port}`)
+	// Soon after every start, since an idle machine is stopped before the daily
+	// timer fires. Not at once: whoever woke the machine may be about to unlock
+	// an old document, which counts as use. Kept short, or the machine would
+	// often be stopped first.
+	setTimeout(() => {
+		removeStaleDocuments().catch(console.error)
+		setInterval(() => removeStaleDocuments().catch(console.error), DAY_MS)
+	}, CLEANUP_DELAY_MS)
 })
 
 let shuttingDown = false

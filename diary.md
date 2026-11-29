@@ -239,3 +239,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 78. In-app /changelog (marked, precached) instead of linking to GitHub — same as shopping-list2
     `(pnpm add marked; edit routes.ts+controller.tsx+footer.tsx+sw.ts+app.css; e2e footer → changelog)`
+
+79. Delete server copies neither saved nor unlocked for 12 months; say so in About
+    `(edit sync-store.server.ts+server.ts+about.tsx+de.ts; requirements #13; tests)`

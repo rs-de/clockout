@@ -20,6 +20,11 @@ export function AboutPage(handle: Handle<AboutPageProps>) {
 						"ClockOut is a lean, private time tracker: clock in, clock out, and see at a glance when you're done for the day — plus a depot that banks any overtime. No account needed — your data is encrypted in your browser before it's synced, so only you can unlock it. Try one of the example scenarios below to see it in action.",
 					)}
 				</p>
+				<p>
+					{t(
+						"If your data is neither saved nor unlocked for 12 months, the encrypted copy on the server is deleted. The copy in your browser stays, and your next action saves it again.",
+					)}
+				</p>
 				<h2 class="about-examples-heading">{t("Examples")}</h2>
 				<ul class="about-examples">
 					{EXAMPLES.map((example) => (

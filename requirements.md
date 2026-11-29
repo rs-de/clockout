@@ -55,3 +55,6 @@ and how your flextime depot is doing.
 12. An "About this app" page links to a few named examples illustrating
     block entry and depot booking. Opening one seeds throwaway,
     in-memory-only demo data — nothing is saved or synced.
+13. A document that was neither saved nor unlocked for 12 months is deleted
+    from the server. The browser's copy stays; the next action saves it
+    again.

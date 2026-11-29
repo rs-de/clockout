@@ -45,6 +45,32 @@ describe("sync-store", () => {
 		assert.deepEqual(await store.read(DOC.id), DOC)
 	})
 
+	test("removes documents untouched since the cutoff, and only those", async () => {
+		const store = createSyncStore(dataDir)
+		const old = new Date("2025-01-01")
+		const cutoff = new Date("2026-01-01")
+		await store.write({ ...DOC, id: "stale" })
+		await store.write({ ...DOC, id: "fresh" })
+		await store.write({ ...DOC, id: "unlocked" })
+		await fs.writeFile(path.join(dataDir, "not-a-document.txt"), "")
+		for (const name of ["stale.json", "unlocked.json", "not-a-document.txt"]) {
+			await fs.utimes(path.join(dataDir, name), old, old)
+		}
+		// Reading counts as use.
+		await store.read("unlocked")
+
+		assert.equal(await store.removeStale(cutoff), 1)
+		assert.equal(await store.read("stale"), undefined)
+		assert.notEqual(await store.read("fresh"), undefined)
+		assert.notEqual(await store.read("unlocked"), undefined)
+		await fs.access(path.join(dataDir, "not-a-document.txt"))
+	})
+
+	test("has nothing to remove before the first write", async () => {
+		const store = createSyncStore(path.join(dataDir, "missing"))
+		assert.equal(await store.removeStale(new Date()), 0)
+	})
+
 	test("rejects an id that isn't a safe filename (path traversal guard)", async () => {
 		const store = createSyncStore(dataDir)
 		await assert.rejects(() => store.write({ ...DOC, id: "../../etc/passwd" }))

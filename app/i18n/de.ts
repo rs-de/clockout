@@ -34,6 +34,8 @@ export const de: Record<string, string> = {
 	"How dates and times are displayed throughout the app.":
 		"Wie Datum und Uhrzeit in der App angezeigt werden.",
 	"ISO 8601 (2026-07-17, 24h)": "ISO 8601 (2026-07-17, 24h)",
+	"If your data is neither saved nor unlocked for 12 months, the encrypted copy on the server is deleted. The copy in your browser stays, and your next action saves it again.":
+		"Werden deine Daten 12 Monate lang weder gespeichert noch entsperrt, wird die verschlüsselte Kopie auf dem Server gelöscht. Die Kopie in deinem Browser bleibt, und deine nächste Aktion speichert sie wieder.",
 	Imprint: "Impressum",
 	Install: "Installieren",
 	"Lean, private time tracking that shows when you're done for the day and how much overtime is banked.":

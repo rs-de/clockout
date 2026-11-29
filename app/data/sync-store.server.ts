@@ -17,8 +17,13 @@ export function createSyncStore(dataDir: string) {
 
 	return {
 		async read(id: string): Promise<SerializedEncryptedDocument | undefined> {
+			const file = fileFor(id)
 			try {
-				const raw = await fs.readFile(fileFor(id), "utf8")
+				const raw = await fs.readFile(file, "utf8")
+				// Unlocking counts as use too (see removeStale); writing updates
+				// the modification time by itself.
+				const now = new Date()
+				await fs.utimes(file, now, now).catch(() => {})
 				return JSON.parse(raw) as SerializedEncryptedDocument
 			} catch (error) {
 				if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined
@@ -29,6 +34,36 @@ export function createSyncStore(dataDir: string) {
 		async write(doc: SerializedEncryptedDocument): Promise<void> {
 			await fs.mkdir(dataDir, { recursive: true })
 			await fs.writeFile(fileFor(doc.id), JSON.stringify(doc))
+		},
+
+		/**
+		 * Deletes documents neither written nor read since `cutoff` and returns
+		 * how many. There are no accounts to prune against, so inactivity is the
+		 * only sign that a document was abandoned.
+		 */
+		async removeStale(cutoff: Date): Promise<number> {
+			let names: string[]
+			try {
+				names = await fs.readdir(dataDir)
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0
+				throw error
+			}
+			let removed = 0
+			for (const name of names) {
+				// Only this store's own files, never anything else on the volume.
+				if (!/^[A-Za-z0-9_-]+\.json$/.test(name)) continue
+				const file = path.join(dataDir, name)
+				try {
+					const { mtime } = await fs.stat(file)
+					if (mtime >= cutoff) continue
+					await fs.unlink(file)
+					removed++
+				} catch (error) {
+					if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+				}
+			}
+			return removed
 		},
 	}
 }
