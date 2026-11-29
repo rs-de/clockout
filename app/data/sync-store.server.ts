@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import * as fs from "node:fs/promises"
 import * as path from "node:path"
 
@@ -45,7 +46,17 @@ export function createSyncStore(dataDir: string) {
 
 		async write(doc: SerializedEncryptedDocument): Promise<void> {
 			await fs.mkdir(dataDir, { recursive: true })
-			await fs.writeFile(fileFor(doc.id), JSON.stringify(doc))
+			const file = fileFor(doc.id)
+			// Written next to the target and renamed over it, so a crash leaves
+			// either the old document or the new one, never half of one.
+			const temp = `${file}.${randomUUID()}.tmp`
+			try {
+				await fs.writeFile(temp, JSON.stringify(doc), { flush: true })
+				await fs.rename(temp, file)
+			} catch (error) {
+				await fs.rm(temp, { force: true }).catch(() => {})
+				throw error
+			}
 		},
 
 		/**
@@ -63,8 +74,9 @@ export function createSyncStore(dataDir: string) {
 			}
 			let removed = 0
 			for (const name of names) {
-				// Only this store's own files, never anything else on the volume.
-				if (!/^[A-Za-z0-9_-]+\.json$/.test(name)) continue
+				// Only this store's own files (a crash may leave a .tmp behind),
+				// never anything else on the volume.
+				if (!/^[A-Za-z0-9_-]+\.json(\.[0-9a-f-]+\.tmp)?$/.test(name)) continue
 				const file = path.join(dataDir, name)
 				try {
 					const { mtime } = await fs.stat(file)

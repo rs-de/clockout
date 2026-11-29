@@ -38,6 +38,32 @@ describe("sync-store", () => {
 		assert.deepEqual(await store.read(DOC.id), updated)
 	})
 
+	test("leaves no temporary file behind, also when the write fails", async () => {
+		const store = createSyncStore(dataDir)
+		await store.write(DOC)
+		assert.deepEqual(await fs.readdir(dataDir), [`${DOC.id}.json`])
+
+		// A directory in the document's place makes the final rename fail.
+		await fs.mkdir(path.join(dataDir, "blocked.json"))
+		await assert.rejects(() => store.write({ ...DOC, id: "blocked" }))
+		assert.deepEqual((await fs.readdir(dataDir)).sort(), [
+			`${DOC.id}.json`,
+			"blocked.json",
+		])
+	})
+
+	test("concurrent writes leave one complete document", async () => {
+		const store = createSyncStore(dataDir)
+		const versions = Array.from({ length: 20 }, (_, i) => ({
+			...DOC,
+			ciphertext: String(i).repeat(5_000),
+		}))
+		await Promise.all(versions.map((doc) => store.write(doc)))
+		const result = await store.read(DOC.id)
+		assert.ok(versions.some((doc) => doc.ciphertext === result?.ciphertext))
+		assert.deepEqual(await fs.readdir(dataDir), [`${DOC.id}.json`])
+	})
+
 	test("creates the data directory on first write", async () => {
 		const nested = path.join(dataDir, "nested", "dir")
 		const store = createSyncStore(nested)
@@ -53,13 +79,19 @@ describe("sync-store", () => {
 		await store.write({ ...DOC, id: "fresh" })
 		await store.write({ ...DOC, id: "unlocked" })
 		await fs.writeFile(path.join(dataDir, "not-a-document.txt"), "")
-		for (const name of ["stale.json", "unlocked.json", "not-a-document.txt"]) {
+		await fs.writeFile(path.join(dataDir, "crashed.json.0a1b-2c.tmp"), "")
+		for (const name of [
+			"stale.json",
+			"unlocked.json",
+			"not-a-document.txt",
+			"crashed.json.0a1b-2c.tmp",
+		]) {
 			await fs.utimes(path.join(dataDir, name), old, old)
 		}
 		// Reading counts as use.
 		await store.read("unlocked")
 
-		assert.equal(await store.removeStale(cutoff), 1)
+		assert.equal(await store.removeStale(cutoff), 2)
 		assert.equal(await store.read("stale"), undefined)
 		assert.notEqual(await store.read("fresh"), undefined)
 		assert.notEqual(await store.read("unlocked"), undefined)
