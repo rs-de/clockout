@@ -4,6 +4,7 @@ import { createController } from "remix/router"
 
 import { syncStore } from "../../data/sync-store.server.ts"
 import { routes } from "../../routes.ts"
+import { isRateLimited } from "../../utils/rate-limit.ts"
 
 // Matches the alphabet of generateId() (utils/id.ts) used for TrackingData
 // ids; also guards against path traversal since ids become filenames in
@@ -24,10 +25,10 @@ const documentSchema = s.object({
 	id: idSchema,
 	salt: s.string().pipe(maxLength(64)),
 	iv: s.string().pipe(maxLength(64)),
-	// Scales with how much history the doc holds; 2,000,000 chars (~2MB)
-	// comfortably covers years of daily events while still bounding the
-	// worst case a single PUT can write to disk.
-	ciphertext: s.string().pipe(maxLength(2_000_000)),
+	// Scales with the booking ledger: about 100 chars per booked day, so
+	// 500,000 chars hold some 19 years of working days. Together with
+	// MAX_DOCUMENTS this bounds what all documents can take up on disk.
+	ciphertext: s.string().pipe(maxLength(500_000)),
 })
 
 // request.json() below buffers the whole body into memory before the
@@ -35,7 +36,15 @@ const documentSchema = s.object({
 // disk, not what gets read off the wire. This rejects an oversized body via
 // the standard Content-Length header before that buffering happens, so an
 // oversized PUT can't be used to exhaust memory even before validation.
-const MAX_BODY_BYTES = 2_100_000 // headroom over the 2MB ciphertext cap for JSON framing/salt/iv
+const MAX_BODY_BYTES = 550_000 // headroom over the ciphertext cap for JSON framing/salt/iv
+
+// Anyone may create a document, so new ones are limited in rate (bursts) and
+// in number (slow abuse that stays under the rate): 1,000 × 500 kB is at most
+// half a gigabyte. Both only ever stop *new* documents — a user who already
+// has one can always save. The client treats either as a failed sync and
+// retries. Overridable for tests.
+const NEW_DOCUMENTS_PER_MINUTE = Number(process.env.SYNC_NEW_PER_MINUTE ?? 10)
+const MAX_DOCUMENTS = Number(process.env.SYNC_MAX_DOCUMENTS ?? 1_000)
 
 export default createController(routes.sync, {
 	actions: {
@@ -74,6 +83,16 @@ export default createController(routes.sync, {
 				return new Response("Document id does not match route", {
 					status: 400,
 				})
+			}
+
+			if (!(await syncStore.exists(params.id))) {
+				if (isRateLimited("new-document", 60_000, NEW_DOCUMENTS_PER_MINUTE)) {
+					return new Response("Too Many Requests", { status: 429 })
+				}
+				if ((await syncStore.count()) >= MAX_DOCUMENTS) {
+					console.error(`Document limit reached (${MAX_DOCUMENTS})`)
+					return new Response("Insufficient Storage", { status: 507 })
+				}
 			}
 
 			await syncStore.write(result.value)

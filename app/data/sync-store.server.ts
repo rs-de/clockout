@@ -31,6 +31,18 @@ export function createSyncStore(dataDir: string) {
 			}
 		},
 
+		async exists(id: string): Promise<boolean> {
+			return fs.access(fileFor(id)).then(
+				() => true,
+				() => false,
+			)
+		},
+
+		async count(): Promise<number> {
+			const names = await fs.readdir(dataDir).catch(() => [])
+			return names.filter((name) => name.endsWith(".json")).length
+		},
+
 		async write(doc: SerializedEncryptedDocument): Promise<void> {
 			await fs.mkdir(dataDir, { recursive: true })
 			await fs.writeFile(fileFor(doc.id), JSON.stringify(doc))

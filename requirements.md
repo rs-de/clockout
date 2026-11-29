@@ -58,3 +58,6 @@ and how your flextime depot is doing.
 13. A document that was neither saved nor unlocked for 12 months is deleted
     from the server. The browser's copy stays; the next action saves it
     again.
+14. New documents are limited, in rate (10 per minute) and in number (1,000),
+    and each document in size (500,000 characters, some 19 years of working
+    days). Saving an existing document is never blocked by the first two.

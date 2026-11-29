@@ -242,3 +242,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 79. Delete server copies neither saved nor unlocked for 12 months; say so in About
     `(edit sync-store.server.ts+server.ts+about.tsx+de.ts; requirements #13; tests)`
+
+80. Limit new documents (10/min, 1,000 in total) and document size (500 kB)
+    `(add utils/rate-limit.ts; edit sync controller+store; requirements #14; tests)`

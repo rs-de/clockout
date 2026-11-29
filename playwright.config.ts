@@ -17,7 +17,13 @@ export default defineConfig({
 	webServer: {
 		command: "node --import remix/node-tsx server.ts",
 		url: URL,
-		env: { PORT: String(PORT), CLOCKOUT_DATA_DIR: "./tmp/e2e-sync" },
+		env: {
+			PORT: String(PORT),
+			CLOCKOUT_DATA_DIR: "./tmp/e2e-sync",
+			// Nearly every test sets up its own document.
+			SYNC_NEW_PER_MINUTE: "1000",
+			SYNC_MAX_DOCUMENTS: "100000",
+		},
 		reuseExistingServer: false,
 		timeout: 30_000,
 	},
