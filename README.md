@@ -1,19 +1,23 @@
 # ClockOut
 
-A lean, private time tracker: clock in, clock out, and see at a glance how
-much time is left today and this week.
+A lean, private time tracker: clock in, clock out, and see at a glance when
+you're done for the day — plus a depot that banks worked time you don't book.
 
-- **No account.** Data lives in the browser (IndexedDB), identified by a
-  random id in the URL — bookmark it to come back.
-- **Encrypted before it ever leaves the browser.** A password derives the
-  sync key (PBKDF2 → AES-GCM, Web Crypto); the server only ever stores
-  opaque ciphertext, so it can recover your data if local storage is
-  cleared without being able to read it.
-- **Event-sourced.** Everything (worked time, catch-up entries, manual
-  edits) is an append-only event; every total is derived from that log on
-  the fly — no rewritten history.
-- **Installable PWA.** Works offline via a service worker, prompts to save
-  the derived password, and offers itself for the home screen.
+- **No account.** A document is identified by a random id in the URL —
+  bookmark it to come back. The app works on a copy in the browser
+  (IndexedDB).
+- **Encrypted sync.** Every change is also sent to the server, encrypted in
+  the browser first: a password derives the sync key (PBKDF2 → AES-GCM, Web
+  Crypto). The server stores the ciphertext plus the id, salt and IV, never
+  the password or key. If local storage is cleared, the link and the password
+  bring back the last synced state.
+- **Last save wins.** A failed send is retried while the app stays open;
+  after a reload it goes out with the next action. The client's state
+  replaces the server's.
+- **Booking ledger.** Closing a day appends a booking that records the new
+  depot; the current depot is always the one in the latest booking.
+- **Installable PWA.** Works offline once opened, via a service worker,
+  prompts to save the password, and offers itself for the home screen.
 - **English and German**, resolved from the browser's `Accept-Language`.
 
 See [`requirements.md`](requirements.md) for the full behavior spec and
@@ -47,7 +51,7 @@ pnpm check          # Biome lint + format + i18n check (auto-fix)
 - `app/middleware/i18n.ts` — resolves the request language once, as
   `context.i18n`; rendering uses Remix's own `render({ assets })`.
 - `app/ui/` — document shell, tracking/setup/unlock screens, About page.
-- `app/utils/` — pure logic: event log + time math, crypto, i18n, sync
+- `app/utils/` — pure logic: blocks, bookings + time math, crypto, i18n, sync
   engine, examples.
 - `app/i18n/` — generated German dictionary (`pnpm i18n:sync`/`i18n:check`
   keep it honest against `t()` call sites).

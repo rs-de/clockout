@@ -46,6 +46,13 @@ wins per context, they don't both apply to the same element.
 
 ## 3. Corrections are new events, not rewrites of history
 
+> The code described here is gone: the rewrite of 2026-07-28 (diary entry 54)
+> replaced the event log with day blocks and a booking ledger, and nothing
+> edits past days any more. The lesson still holds, and the ledger keeps it:
+> closing a day appends a booking (`bookDay`), and the depot is always read
+> from the latest one. The one exception is undoing the latest booking
+> (`unbookDay`), possible only until the next day's tracking starts.
+
 `TrackingData.events` (`app/utils/time-tracking.ts`) has been append-only
 from the start — `toggleTracking`/`resolveCatchup` only ever push new
 `start`/`stop`/`skipDay` events, never mutate or delete one. When the
