@@ -515,6 +515,8 @@ test("an example shows its scenario's quitting time and depot, and never syncs",
 	await page.goto("/example/depot-credit")
 	await expect(page.getByText("Depot: 3h 00m")).toBeVisible()
 	await expect(page.getByText(/Quitting time: \d{2}:\d{2}/)).toBeVisible()
+	// English page, so an English weekday — whatever the date format setting.
+	await expect(page.getByText(/Demo: simulating .* — \w+day, /)).toBeVisible()
 	// Example data is in-memory only — no sync status ever appears on any
 	// button (their accessible names stay exactly their plain labels).
 	await expect(page.getByRole("button", { name: /Sync/ })).toHaveCount(0)

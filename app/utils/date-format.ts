@@ -1,59 +1,20 @@
+import type { Lang } from "./i18n.ts"
 import type { DateFormat } from "./time-tracking.ts"
 
 function pad2(n: number): string {
 	return String(n).padStart(2, "0")
 }
 
-const WEEKDAY_LONG_DE = [
-	"Montag",
-	"Dienstag",
-	"Mittwoch",
-	"Donnerstag",
-	"Freitag",
-	"Samstag",
-	"Sonntag",
-]
-const WEEKDAY_SHORT_DE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-const WEEKDAY_LONG_EN = [
-	"Monday",
-	"Tuesday",
-	"Wednesday",
-	"Thursday",
-	"Friday",
-	"Saturday",
-	"Sunday",
-]
-const WEEKDAY_SHORT_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
-/** Monday-first, matching `startOfWeek`. */
-function weekdayIndex(date: Date): number {
-	return (date.getDay() + 6) % 7
+/** A weekday name is text, so it follows the page's language, not the date format setting. */
+export function formatWeekdayName(date: Date, lang: Lang): string {
+	return date.toLocaleDateString(lang, { weekday: "long" })
 }
 
 /**
- * `dateFormat` is optional so a document persisted before this setting
- * existed (no `dateFormat` in its stored settings) falls through to the
- * same "auto" behavior it always had, rather than silently changing.
+ * Day + month, no year — e.g. `17.07.` (de), `07-17` (iso), or the browser's
+ * own order (auto). `dateFormat` is optional so a document persisted before
+ * this setting existed keeps the "auto" behavior it always had.
  */
-export function formatWeekdayName(
-	date: Date,
-	dateFormat: DateFormat | undefined,
-	style: "long" | "short",
-): string {
-	if (dateFormat === "de") {
-		return (style === "long" ? WEEKDAY_LONG_DE : WEEKDAY_SHORT_DE)[
-			weekdayIndex(date)
-		] as string
-	}
-	if (dateFormat === "iso") {
-		return (style === "long" ? WEEKDAY_LONG_EN : WEEKDAY_SHORT_EN)[
-			weekdayIndex(date)
-		] as string
-	}
-	return date.toLocaleDateString(undefined, { weekday: style })
-}
-
-/** Day + month, no year — e.g. `17.07.` (de), `07-17` (iso), or the browser's own order (auto). */
 export function formatDayMonth(
 	date: Date,
 	dateFormat: DateFormat | undefined,

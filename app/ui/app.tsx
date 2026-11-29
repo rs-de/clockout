@@ -709,7 +709,8 @@ export const App = clientEntry(
 
 		// Fixed for the component's lifetime — resolved once server-side per
 		// request (see controller.tsx) and never changes mid-session.
-		const t = createTranslator(handle.props.lang ?? DEFAULT_LANG)
+		const lang = handle.props.lang ?? DEFAULT_LANG
+		const t = createTranslator(lang)
 
 		// Set once setup/unlock succeeds, and persisted via saveSyncKey so a
 		// later reload can rehydrate it below without asking for the password
@@ -1475,7 +1476,7 @@ export const App = clientEntry(
 
 			const { data, example, offsetMs } = view
 			const now = new Date(Date.now() + offsetMs)
-			const dateTime = `${formatWeekdayName(now, data.settings.dateFormat, "long")}, ${formatClockTime(now, data.settings.dateFormat)}`
+			const dateTime = `${formatWeekdayName(now, lang)}, ${formatClockTime(now, data.settings.dateFormat)}`
 
 			return (
 				<TrackingScreen

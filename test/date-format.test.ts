@@ -12,21 +12,9 @@ import {
 const friday = new Date(2026, 6, 17, 9, 5)
 
 describe("formatWeekdayName", () => {
-	test("de: German weekday names", () => {
-		assert.equal(formatWeekdayName(friday, "de", "long"), "Freitag")
-		assert.equal(formatWeekdayName(friday, "de", "short"), "Fr")
-	})
-
-	test("iso: English weekday names", () => {
-		assert.equal(formatWeekdayName(friday, "iso", "long"), "Friday")
-		assert.equal(formatWeekdayName(friday, "iso", "short"), "Fri")
-	})
-
-	test("undefined falls back to the browser's own locale (same as auto)", () => {
-		assert.equal(
-			formatWeekdayName(friday, undefined, "long"),
-			formatWeekdayName(friday, "auto", "long"),
-		)
+	test("follows the language", () => {
+		assert.equal(formatWeekdayName(friday, "de"), "Freitag")
+		assert.equal(formatWeekdayName(friday, "en"), "Friday")
 	})
 })
 
