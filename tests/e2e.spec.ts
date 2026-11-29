@@ -910,3 +910,35 @@ test("a pending update waits while a field holds unsaved text", async ({
 	await reloaded
 	expect(await isUnreloaded(page)).toBe(false)
 })
+
+test("the coffee button opens a popover that pays with Wero, QR code on desktop only", async ({
+	page,
+}) => {
+	const qrRequests: string[] = []
+	page.on("request", (request) => {
+		if (request.url().includes("wero-qr")) qrRequests.push(request.url())
+	})
+	await page.setViewportSize({ width: 390, height: 800 })
+	await page.goto("/about")
+	const popover = page.locator("#coffee")
+	await expect(popover).toBeHidden()
+
+	await page.getByRole("button", { name: "Buy a coffee" }).click()
+	await expect(popover).toBeVisible()
+	await expect(
+		popover.getByRole("link", { name: "Pay with Wero" }),
+	).toHaveAttribute("href", /^https:\/\/share\.wero-wallet\.eu\//)
+	await expect(popover.getByText("Jochen Probst")).toBeVisible()
+	await expect(popover.getByRole("img")).toBeHidden()
+	expect(qrRequests).toEqual([])
+	await page.keyboard.press("Escape")
+	await expect(popover).toBeHidden()
+
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await page.getByRole("button", { name: "Buy a coffee" }).click()
+	await expect(
+		popover.getByRole("img", { name: "QR code to pay with Wero" }),
+	).toBeVisible()
+	await popover.getByRole("button", { name: "Close" }).click()
+	await expect(popover).toBeHidden()
+})

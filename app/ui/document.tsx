@@ -90,7 +90,7 @@ export function Document(handle: Handle<DocumentProps>) {
 				</head>
 				<body>
 					<div class="app-root">
-						<Navbar />
+						<Navbar t={t} />
 						<main class="app-main">{children}</main>
 						<Footer t={t} />
 					</div>

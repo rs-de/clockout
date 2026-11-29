@@ -245,3 +245,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 80. Limit new documents (10/min, 1,000 in total) and document size (500 kB)
     `(add utils/rate-limit.ts; edit sync controller+store; requirements #14; tests)`
+
+81. Replace Buy Me a Coffee with a Wero popover (QR code on desktops), own cup icon
+    `(add ui/coffee.tsx + icons/wero-qr.svg; edit navbar/document/css/de.ts; e2e)`

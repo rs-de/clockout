@@ -14,10 +14,12 @@ export const de: Record<string, string> = {
 	"Booking time can't exceed {max}.":
 		"Buchungszeit darf {max} nicht überschreiten.",
 	"Browser default": "Browserstandard",
+	"Buy a coffee": "Kaffee spendieren",
 	Cancel: "Abbrechen",
 	"Clear this entry": "Diesen Eintrag löschen",
 	"ClockOut is a lean, private time tracker: clock in, clock out, and see at a glance when you're done for the day — plus a depot that banks any overtime. No account needed — your data is encrypted in your browser before it's synced, so only you can unlock it. Try one of the example scenarios below to see it in action.":
 		"ClockOut ist eine schlanke, private Zeiterfassung: einstempeln, ausstempeln und auf einen Blick sehen, wann Feierabend ist — plus ein Depot, das Überstunden sammelt. Kein Konto nötig — deine Daten werden im Browser verschlüsselt, bevor sie synchronisiert werden, sodass nur du sie entsperren kannst. Probiere unten eines der Beispiele aus, um sie in Aktion zu sehen.",
+	Close: "Schließen",
 	"Daily max": "Maximale Tagesarbeitszeit",
 	"Daily minimum": "Minimale Tagesarbeitszeit",
 	"Date format": "Datumsformat",
@@ -34,6 +36,8 @@ export const de: Record<string, string> = {
 	"How dates and times are displayed throughout the app.":
 		"Wie Datum und Uhrzeit in der App angezeigt werden.",
 	"ISO 8601 (2026-07-17, 24h)": "ISO 8601 (2026-07-17, 24h)",
+	"If you like the app, you can send me any amount with Wero, via your banking app. It's voluntary, and the app stays free.":
+		"Wenn dir die App gefällt, kannst du mir mit Wero über deine Banking-App einen beliebigen Betrag senden. Das ist freiwillig, die App bleibt kostenlos.",
 	"If your data is neither saved nor unlocked for 12 months, the encrypted copy on the server is deleted. The copy in your browser stays, and your next action saves it again.":
 		"Werden deine Daten 12 Monate lang weder gespeichert noch entsperrt, wird die verschlüsselte Kopie auf dem Server gelöscht. Die Kopie in deinem Browser bleibt, und deine nächste Aktion speichert sie wieder.",
 	Imprint: "Impressum",
@@ -43,12 +47,16 @@ export const de: Record<string, string> = {
 	Loading: "Wird geladen",
 	"Lunch break": "Mittagspause",
 	"No data found for this link.": "Keine Daten für diesen Link gefunden.",
+	"Or scan it with your phone": "Oder mit dem Handy scannen",
 	"Overtime already banked": "Überstunden im Depot",
 	Password: "Passwort",
 	"Passwords don't match": "Passwörter stimmen nicht überein",
+	"Pay with Wero": "Mit Wero bezahlen",
 	Privacy: "Datenschutz",
+	"QR code to pay with Wero": "QR-Code zum Bezahlen mit Wero",
 	"Quitting time was: {time}": "Feierabend war um {time}",
 	"Quitting time: {time}": "Feierabend ist um {time}",
+	"Recipient:": "Empfänger:",
 	"Repeat password": "Passwort wiederholen",
 	Save: "Speichern",
 	"Save and start tracking": "Speichern und los ...",

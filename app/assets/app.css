@@ -293,18 +293,30 @@ small {
 	align-items: center;
 	gap: 0.5rem;
 	background: hsl(206 100% 36%);
-	padding: 0.25rem;
+	padding: 5px 0.875rem 5px 6px;
 	font-size: 0.875rem;
 	line-height: 1.25rem;
 	color: #fff;
-	border-radius: 0.5rem;
+	text-align: left;
+	border-radius: 0.875rem;
+	border: 0;
 	text-decoration: none;
 	font-family: inherit;
 	cursor: pointer;
 }
 
-.btn-coffee svg {
+/* The cup's drawing fills its box, so the button's padding is the visible gap. */
+.btn-coffee__cup {
 	display: block;
+	flex: none;
+}
+
+/* Two lines on phones, so the header keeps its height without squeezing. */
+@media (max-width: 479px) {
+	.btn-coffee__label {
+		max-width: 5.5em;
+		line-height: 1.15;
+	}
 }
 
 .btn-coffee:hover {
@@ -314,6 +326,82 @@ small {
 
 .btn-coffee:hover .btn-coffee__label {
 	text-decoration: underline;
+}
+
+.coffee {
+	width: min(22rem, calc(100vw - 2rem));
+	margin: auto;
+	padding: 1rem;
+	border: 1px solid hsl(var(--primary-6));
+	border-radius: 0.75rem;
+	background: hsl(var(--primary-1));
+	color: hsl(var(--slate-12));
+	text-align: center;
+	line-height: 1.5;
+}
+
+.coffee::backdrop {
+	background: rgb(0 0 0 / 0.4);
+}
+
+.coffee h2 {
+	margin: 0;
+	font-size: 1.25rem;
+	color: hsl(var(--primary-11));
+}
+
+.coffee p {
+	margin: 0.75rem 0 0;
+}
+
+.coffee__link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding: 0 1.25rem;
+	border-radius: 0.5rem;
+	background: hsl(206 100% 36%);
+	color: #fff;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.coffee__link:hover {
+	background: hsl(206 100% 31%);
+	color: #fff;
+	text-decoration: underline;
+}
+
+.coffee__qr {
+	display: none;
+	margin: 1rem 0 0;
+}
+
+.coffee__qr img {
+	border-radius: 0.5rem;
+}
+
+.coffee__qr figcaption {
+	font-size: 0.875rem;
+	color: hsl(var(--slate-11));
+}
+
+/* Nobody can scan a code off the phone they're holding. */
+@media (min-width: 1024px) {
+	.coffee__qr {
+		display: block;
+	}
+}
+
+.coffee__close {
+	min-height: 2.75rem;
+	margin-top: 0.5rem;
+	padding: 0 1rem;
+	border: 0;
+	background: none;
+	color: hsl(var(--slate-11));
+	font: inherit;
+	cursor: pointer;
 }
 
 /* ── Main ───────────────────────────────────────────────── */
