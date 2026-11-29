@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.4.1] - 2026-11-29
+
+### Changed
+
+- The coffee button's label always fits on one line.
+
 ## [1.4.0] - 2026-11-29
 
 ### Added
