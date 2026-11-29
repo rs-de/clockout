@@ -20,6 +20,7 @@ export const de: Record<string, string> = {
 	"ClockOut is a lean, private time tracker: clock in, clock out, and see at a glance when you're done for the day — plus a depot that banks any overtime. No account needed — your data is encrypted in your browser before it's synced, so only you can unlock it. Try one of the example scenarios below to see it in action.":
 		"ClockOut ist eine schlanke, private Zeiterfassung: einstempeln, ausstempeln und auf einen Blick sehen, wann Feierabend ist — plus ein Depot, das Überstunden sammelt. Kein Konto nötig — deine Daten werden im Browser verschlüsselt, bevor sie synchronisiert werden, sodass nur du sie entsperren kannst. Probiere unten eines der Beispiele aus, um sie in Aktion zu sehen.",
 	Close: "Schließen",
+	Coffee: "Kaffee",
 	"Daily max": "Maximale Tagesarbeitszeit",
 	"Daily minimum": "Minimale Tagesarbeitszeit",
 	"Date format": "Datumsformat",

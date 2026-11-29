@@ -935,7 +935,11 @@ test("the coffee button opens a popover that pays with Wero, QR code on desktop 
 	const popover = page.locator("#coffee")
 	await expect(popover).toBeHidden()
 
-	await page.getByRole("button", { name: "Buy a coffee" }).click()
+	// One word on phones, so the label stays on one line.
+	const button = page.getByRole("button", { name: "Buy a coffee" })
+	await expect(button.getByText("Coffee", { exact: true })).toBeVisible()
+	await expect(button.getByText("Buy a coffee")).toBeHidden()
+	await button.click()
 	await expect(popover).toBeVisible()
 	await expect(
 		popover.getByRole("link", { name: "Pay with Wero" }),

@@ -13,7 +13,12 @@ export function Coffee(handle: Handle<{ t: Translator }>) {
 		const { t } = handle.props
 		return (
 			<>
-				<button type="button" class="btn-coffee" popovertarget={POPOVER_ID}>
+				<button
+					type="button"
+					class="btn-coffee"
+					popovertarget={POPOVER_ID}
+					aria-label={t("Buy a coffee")}
+				>
 					<svg
 						class="btn-coffee__cup"
 						viewBox="0 0 32 32"
@@ -42,7 +47,12 @@ export function Coffee(handle: Handle<{ t: Translator }>) {
 						/>
 						<ellipse cx="16" cy="13" rx="8" ry="2" fill="#6f4e37" />
 					</svg>
-					<span class="btn-coffee__label">{t("Buy a coffee")}</span>
+					<span class="btn-coffee__label btn-coffee__label--short">
+						{t("Coffee")}
+					</span>
+					<span class="btn-coffee__label btn-coffee__label--long">
+						{t("Buy a coffee")}
+					</span>
 				</button>
 				<div
 					id={POPOVER_ID}
