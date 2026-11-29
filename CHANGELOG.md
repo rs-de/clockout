@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.4.0] - 2026-11-29
+
+### Added
+
+- "Recommend this app" in the footer sends a link to the app's start page.
+  It never shares your own times or the link to them.
+
+### Changed
+
+- The coffee button now uses Wero, via your banking app, instead of
+  "Buy me a coffee". The amount is up to you, and it stays voluntary.
+
+### Fixed
+
+- The setup page no longer scrolls sideways on phones.
+- The links in the footer are easier to tap.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added
