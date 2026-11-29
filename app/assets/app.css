@@ -328,7 +328,9 @@ small {
 	text-decoration: underline;
 }
 
-.coffee {
+.app-popover {
+	font-size: 1rem;
+	white-space: normal;
 	width: min(22rem, calc(100vw - 2rem));
 	margin: auto;
 	padding: 1rem;
@@ -340,21 +342,21 @@ small {
 	line-height: 1.5;
 }
 
-.coffee::backdrop {
+.app-popover::backdrop {
 	background: rgb(0 0 0 / 0.4);
 }
 
-.coffee h2 {
+.app-popover h2 {
 	margin: 0;
 	font-size: 1.25rem;
 	color: hsl(var(--primary-11));
 }
 
-.coffee p {
+.app-popover p {
 	margin: 0.75rem 0 0;
 }
 
-.coffee__link {
+.app-popover__action {
 	display: inline-flex;
 	align-items: center;
 	min-height: 2.75rem;
@@ -362,38 +364,57 @@ small {
 	border-radius: 0.5rem;
 	background: hsl(206 100% 36%);
 	color: #fff;
+	border: 0;
+	font: inherit;
 	font-weight: 600;
+	cursor: pointer;
 	text-decoration: none;
 }
 
-.coffee__link:hover {
+.app-popover__action:hover {
 	background: hsl(206 100% 31%);
 	color: #fff;
 	text-decoration: underline;
 }
 
-.coffee__qr {
+.app-popover__url {
+	overflow-wrap: anywhere;
+	user-select: all;
+}
+
+.app-popover .app-popover__status {
+	margin: 0;
+	color: hsl(var(--slate-11));
+}
+
+@media (scripting: none) {
+	.app-popover__script {
+		display: none;
+	}
+}
+
+.app-popover__qr {
 	display: none;
 	margin: 1rem 0 0;
 }
 
-.coffee__qr img {
+.app-popover__qr img {
 	border-radius: 0.5rem;
 }
 
-.coffee__qr figcaption {
+.app-popover__qr figcaption {
 	font-size: 0.875rem;
 	color: hsl(var(--slate-11));
 }
 
 /* Nobody can scan a code off the phone they're holding. */
 @media (min-width: 1024px) {
-	.coffee__qr {
+	.app-popover__qr {
 		display: block;
 	}
 }
 
-.coffee__close {
+.app-popover__close {
 	min-height: 2.75rem;
 	margin-top: 0.5rem;
 	padding: 0 1rem;
@@ -449,9 +470,27 @@ small {
 	white-space: nowrap;
 }
 
-.app-footer__links a {
+/* Tall enough to hit when the links wrap onto two lines. */
+.app-footer__links > a,
+.app-footer__links > button {
 	display: inline-flex;
 	align-items: center;
+	min-height: 1.75rem;
+}
+
+/* .app-popover inside the footer keeps its own button styles. */
+.app-footer__links > button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.app-footer__links > button:hover {
+	color: hsl(var(--slate-12));
+	text-decoration: underline;
 }
 
 .app-footer__links svg {

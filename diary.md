@@ -248,3 +248,6 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 81. Replace Buy Me a Coffee with a Wero popover (QR code on desktops), own cup icon
     `(add ui/coffee.tsx + icons/wero-qr.svg; edit navbar/document/css/de.ts; e2e)`
+
+82. Recommend the app from the footer: share sheet or copy, always the start page
+    `(add ui/share-app.tsx + assets/share-app.ts + icons/app-qr.svg; shared .app-popover; e2e)`

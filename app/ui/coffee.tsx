@@ -46,7 +46,7 @@ export function Coffee(handle: Handle<{ t: Translator }>) {
 				</button>
 				<div
 					id={POPOVER_ID}
-					class="coffee"
+					class="app-popover"
 					popover="auto"
 					role="dialog"
 					aria-labelledby="coffee-title"
@@ -62,7 +62,7 @@ export function Coffee(handle: Handle<{ t: Translator }>) {
 					</p>
 					<p>
 						<a
-							class="coffee__link"
+							class="app-popover__action"
 							href={WERO_URL}
 							target="_blank"
 							rel="noreferrer"
@@ -70,7 +70,7 @@ export function Coffee(handle: Handle<{ t: Translator }>) {
 							{t("Pay with Wero")}
 						</a>
 					</p>
-					<figure class="coffee__qr">
+					<figure class="app-popover__qr">
 						<img
 							src="/icons/wero-qr.svg"
 							alt={t("QR code to pay with Wero")}
@@ -82,7 +82,7 @@ export function Coffee(handle: Handle<{ t: Translator }>) {
 					</figure>
 					<button
 						type="button"
-						class="coffee__close"
+						class="app-popover__close"
 						popovertarget={POPOVER_ID}
 						popovertargetaction="hide"
 					>

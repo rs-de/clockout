@@ -942,3 +942,52 @@ test("the coffee button opens a popover that pays with Wero, QR code on desktop 
 	await popover.getByRole("button", { name: "Close" }).click()
 	await expect(popover).toBeHidden()
 })
+
+// The current page's URL can be the key to somebody's data, so the footer's
+// button must always send the app's start page.
+test("recommending the app sends its start page, never the current one", async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, "share", {
+			configurable: true,
+			value: async (data: ShareData) => {
+				;(window as { shared?: ShareData }).shared = data
+			},
+		})
+	})
+	await setUpTracking(page)
+	await page.getByRole("button", { name: "Recommend this app" }).click()
+	const popover = page.locator("#share-app")
+	await expect(
+		popover.getByText("You only share the app, not your times."),
+	).toBeVisible()
+	await popover.getByRole("button", { name: "Send link" }).click()
+	const shared = await page.evaluate(
+		() => (window as { shared?: ShareData }).shared,
+	)
+	expect(shared?.url).toBe("https://rs-de-clockout.fly.dev")
+})
+
+test("without a share sheet, recommending the app copies the link", async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, "share", { value: undefined })
+		Object.defineProperty(navigator, "clipboard", {
+			value: {
+				writeText: async (text: string) => {
+					;(window as { copied?: string }).copied = text
+				},
+			},
+		})
+	})
+	await page.goto("/about")
+	await page.getByRole("button", { name: "Recommend this app" }).click()
+	const popover = page.locator("#share-app")
+	await popover.getByRole("button", { name: "Send link" }).click()
+	await expect(popover.getByRole("status")).toHaveText("Link copied!")
+	expect(
+		await page.evaluate(() => (window as { copied?: string }).copied),
+	).toBe("https://rs-de-clockout.fly.dev")
+})

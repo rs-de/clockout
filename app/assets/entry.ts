@@ -12,6 +12,9 @@ import {
 	reloadDocument,
 } from "../utils/document-reload.ts"
 import { createTranslator, DEFAULT_LANG, type Lang } from "../utils/i18n.ts"
+import { initShareApp } from "./share-app.ts"
+
+initShareApp()
 
 declare const BUILD_STAMP: string
 
@@ -30,6 +33,7 @@ keepDocumentReloads()
 // bodies and validates responses. A soft navigation onto a page whose client
 // entry wasn't in the initial import map adds another one at runtime; the
 // polyfill covers browsers without multiple-import-map support.
+
 run({
 	async loadModule(moduleUrl, exportName) {
 		const mod = await importModule(moduleUrl)
