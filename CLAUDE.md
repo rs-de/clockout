@@ -1,10 +1,10 @@
 # Claude Code Guide — clockout
 
-## Diary Workflow
+## Change Workflow
 
-This project follows the discuss-then-commit diary loop and `diary.md` conventions documented in the `webapp-paradigms` skill's `reference/diary-workflow.md` (global, shared across apps — load it if the rule details are unclear, or before changing them).
+This project follows the discuss-then-commit loop documented in the `webapp-paradigms` skill's `reference/change-workflow.md` (global, shared across apps — load it if the rule details are unclear, or before changing them). Reasons go into the commit message, lasting decisions into this file. `diary.md` is the closed build history up to November 2026; don't add to it.
 
-`diary.md` lives at the repo root. Commit messages follow Conventional Commits (see the `conventional-commits` skill) — never add `Co-Authored-By` lines. Prefer `git restore <file>` over the Edit tool when reverting a tracked file to its last committed state.
+Commit messages follow Conventional Commits (see the `conventional-commits` skill) — never add `Co-Authored-By` lines. Prefer `git restore <file>` over the Edit tool when reverting a tracked file to its last committed state.
 
 ## Project Commands
 
@@ -46,3 +46,7 @@ See `.agents/skills/remix/SKILL.md` (from the Remix 3.3 starter) for the mental 
 - `app/assets.ts` + `app/assets/` — asset server, browser entry (`entry.ts`), service worker (`sw.ts`), CSS
 - Assets: production script/style URLs are content-fingerprinted and `immutable`; the service worker precaches them (`/api/precache`) and serves them cache-first. Reference them only through `assets.ts` (`scriptEntry`, `stylesheetHref`, `getHref`), never as hand-written `/assets/...` paths, and add any new `clientEntry()` module to `precacheAssets`
 - `public/` — static files
+
+## Design Decisions
+
+- **Sync conflicts: the last save wins** — edits that couldn't be sent stay in the browser; opening the app doesn't push them, the user's next action does. No merging: not worth the code for an app used by one person per document

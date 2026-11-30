@@ -61,5 +61,5 @@ re-debug the same thing.
 
 ## Never add `Co-Authored-By` lines
 
-Per `CLAUDE.md`'s diary workflow — this applies to every commit
+Per `CLAUDE.md`'s change workflow — this applies to every commit
 regardless of type.

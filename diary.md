@@ -251,3 +251,8 @@ Pre-diary (retroactive): register scaffolded Remix skill for Claude Code
 
 82. Recommend the app from the footer: share sheet or copy, always the start page
     `(add ui/share-app.tsx + assets/share-app.ts + icons/app-qr.svg; shared .app-popover; e2e)`
+
+---
+
+Closed on 2026-12-01: most entries repeated the Git history. Reasons now go into
+the commit messages (`git log`), lasting decisions into `CLAUDE.md`.
