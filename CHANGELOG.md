@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/); versioning is
 [SemVer](https://semver.org/).
 
+## [1.4.2] - 2026-11-30
+
+### Changed
+
+- The hint to install the app has a close button; it stays away only after
+  you close it or tap Install.
+
 ## [1.4.1] - 2026-11-29
 
 ### Changed
