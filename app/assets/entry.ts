@@ -81,6 +81,8 @@ function showBanner(
 	options?: {
 		actionLabel?: string
 		onAction?: () => void
+		/** Adds a close button. */
+		onClose?: () => void
 		durationMs?: number
 	},
 ): void {
@@ -98,6 +100,19 @@ function showBanner(
 		btn.type = "button"
 		btn.textContent = options.actionLabel
 		btn.addEventListener("click", onAction)
+		el.append(btn)
+	}
+	if (options?.onClose) {
+		const onClose = options.onClose
+		const btn = document.createElement("button")
+		btn.type = "button"
+		btn.className = "co-banner__close"
+		btn.setAttribute("aria-label", t("Close"))
+		btn.textContent = "×"
+		btn.addEventListener("click", () => {
+			el.remove()
+			onClose()
+		})
 		el.append(btn)
 	}
 	bannerStack().append(el)
@@ -161,7 +176,12 @@ interface BeforeInstallPromptEvent extends Event {
 // noticed. Nothing worth installing exists before that point anyway.
 const hasDocument = /^\/d\//.test(window.location.pathname)
 
+//
+// Remembered only once the user closes the banner or taps "Install", not
+// when it is shown: § 25 TDDDG allows storing this without consent only
+// after such an interaction.
 if (hasDocument && !localStorage.getItem("co-install-prompted")) {
+	const remember = () => localStorage.setItem("co-install-prompted", "1")
 	const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
 	// Chrome/Firefox/Edge on iOS all report "iPhone" too (WebKit is
 	// mandatory there), but tuck Share behind their own ••• menu instead of
@@ -174,26 +194,26 @@ if (hasDocument && !localStorage.getItem("co-install-prompted")) {
 
 	if (!isStandalone) {
 		if (isIOS) {
-			localStorage.setItem("co-install-prompted", "1")
 			showBanner(
 				"co-install-banner",
 				isIOSSafari
 					? t('Tap ••• then Share ⬆, then "Add to Home Screen"')
 					: t('Tap Share ⬆ then "Add to Home Screen"'),
-				{ durationMs: 8000 },
+				{ onClose: remember, durationMs: 8000 },
 			)
 		} else {
 			window.addEventListener(
 				"beforeinstallprompt",
 				(event) => {
 					event.preventDefault()
-					localStorage.setItem("co-install-prompted", "1")
 					showBanner(
 						"co-install-banner",
 						t("Add to your homescreen for quick access"),
 						{
 							actionLabel: t("Install"),
+							onClose: remember,
 							onAction: () => {
+								remember()
 								document.getElementById("co-install-banner")?.remove()
 								void (event as BeforeInstallPromptEvent).prompt()
 							},

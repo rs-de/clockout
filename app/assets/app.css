@@ -228,6 +228,17 @@ small {
 	cursor: pointer;
 }
 
+.co-banner .co-banner__close {
+	margin-right: -0.5rem;
+	padding: 0;
+	width: 2rem;
+	height: 2rem;
+	background: none;
+	color: inherit;
+	font-size: 1.25rem;
+	line-height: 1;
+}
+
 /* ── App shell ──────────────────────────────────────────── */
 
 .app-root {

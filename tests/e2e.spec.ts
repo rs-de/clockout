@@ -1007,3 +1007,66 @@ test("without a share sheet, recommending the app copies the link", async ({
 		await page.evaluate(() => (window as { copied?: string }).copied),
 	).toBe("https://rs-de-clockout.fly.dev")
 })
+
+// § 25 TDDDG: showing the hint must not store anything, only the user's
+// reaction to it may.
+for (const reaction of ["Close", "Install"]) {
+	test(`the install hint is remembered only after "${reaction}"`, async ({
+		page,
+	}) => {
+		await setUpTracking(page)
+		const stored = () =>
+			page.evaluate(() => localStorage.getItem("co-install-prompted"))
+		const offerInstall = () =>
+			page.evaluate(() => {
+				const event = new Event("beforeinstallprompt", { cancelable: true })
+				window.dispatchEvent(Object.assign(event, { prompt: async () => {} }))
+			})
+		const hint = page
+			.getByRole("status")
+			.filter({ hasText: "Add to your homescreen for quick access" })
+
+		// Waits for the listener: a dispatched event is lost before that.
+		await expect(async () => {
+			await offerInstall()
+			await expect(hint).toBeVisible({ timeout: 500 })
+		}).toPass()
+		expect(await stored()).toBeNull()
+
+		await hint.getByRole("button", { name: reaction }).click()
+		await expect(hint).toBeHidden()
+		expect(await stored()).toBe("1")
+	})
+}
+
+test.describe("install hint on an iPhone", () => {
+	test.use({
+		userAgent:
+			"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+		viewport: { width: 320, height: 640 },
+	})
+
+	test("is remembered only once closed, and fits the screen", async ({
+		page,
+	}) => {
+		await setUpTracking(page)
+		const stored = () =>
+			page.evaluate(() => localStorage.getItem("co-install-prompted"))
+		const hint = page
+			.getByRole("status")
+			.filter({ hasText: "Add to Home Screen" })
+
+		await page.reload()
+		await expect(hint).toBeVisible()
+		expect(await stored()).toBeNull()
+		const box = await hint.boundingBox()
+		expect(box?.x).toBeGreaterThanOrEqual(0)
+		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320)
+
+		await hint.getByRole("button", { name: "Close" }).click()
+		await expect(hint).toBeHidden()
+		expect(await stored()).toBe("1")
+		await page.reload({ waitUntil: "networkidle" })
+		await expect(hint).toBeHidden()
+	})
+})
